@@ -1,7 +1,5 @@
 
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Any
-
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -39,7 +37,7 @@ class Rating(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    # Single-table discriminator for the inheritance hierarchy.
+    # Discriminator for the joined-table inheritance (late / on_the_run).
     rating_type: Mapped[str] = mapped_column(
         String(30),
         nullable=False,
@@ -149,12 +147,14 @@ class LateRating(Rating):
         nullable=False,
     )
 
+    # Lists of problem texts sent by the frontend. Still stored as JSON;
+    # they move to a rating_problems table in a later step.
     infrastructure_questions_response: Mapped[
-        list[Any] | None
+        list[str] | None
     ] = mapped_column(JSON, nullable=True)
 
     perceived_safety_questions_response: Mapped[
-        list[Any] | None
+        list[str] | None
     ] = mapped_column(JSON, nullable=True)
 
     __mapper_args__ = {

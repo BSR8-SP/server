@@ -81,3 +81,18 @@ def test_bus_line_relationship(db_session, bus_line):
     assert comment.bus_line.id == bus_line.id
     assert comment.bus_line.bus_line_code == "123"
     assert comment in bus_line.comments
+
+def test_add_comment_route_requires_bus_line(client):
+    response = client.post("/comments/add", params={"body": "Lotado"})
+
+    assert response.status_code == 422
+
+
+def test_add_comment_route_creates_comment(client, bus_line):
+    response = client.post(
+        "/comments/add",
+        params={"body": "Lotado", "bus_line_id": bus_line.id},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["bus_line_id"] == bus_line.id
