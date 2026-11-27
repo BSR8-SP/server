@@ -13,7 +13,7 @@ from app import config
 
 from app.services.sptrans import SPTransClient
 from app.services.gtfs import GTFS
-from app.services.maps import bus_stop_positions
+from app.services.line_stops import get_stop_positions
 
 
 # ============================================================
@@ -570,11 +570,12 @@ async def get_all_ratings_for_map(
 
     map_points = []
 
-    # Fetch stops once for each distinct bus line.
-    for bus_line_code, line_ratings in ratings_by_line.items():
+    # Stops come from the line_stops cache (SPTrans only when missing/old).
+    for bus_line_id, line_ratings in ratings_by_line.items():
 
-        stops = await bus_stop_positions(
-            bus_line_code,
+        stops = await get_stop_positions(
+            db,
+            bus_line_id,
             sptrans_client,
         )
 

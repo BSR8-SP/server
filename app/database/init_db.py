@@ -27,6 +27,7 @@ def init_db() -> None:
     from app.models.tag import Tag
     from app.models.comment import Comment
     from app.models.reaction import CommentReaction
+    from app.models.line_stop import LineStop
 
     Base.metadata.create_all(bind=engine)
     seed_tags()
