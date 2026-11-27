@@ -26,6 +26,7 @@ def init_db() -> None:
     from app.models.rating import Rating, LateRating, OnTheRunRating
     from app.models.tag import Tag
     from app.models.comment import Comment
+    from app.models.reaction import CommentReaction
 
     Base.metadata.create_all(bind=engine)
     seed_tags()

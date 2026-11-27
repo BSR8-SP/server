@@ -31,6 +31,10 @@ class CommentOut(BaseModel):
     # Tag codes, e.g. ["atraso", "lotado"].
     tags: list[str]
 
+    # Reaction of the device that sent X-Client-Id: "positive",
+    # "negative" or null (no reaction, or no header sent).
+    my_reaction: str | None = None
+
     @field_validator("tags", mode="before")
     @classmethod
     def tag_codes(cls, tags):

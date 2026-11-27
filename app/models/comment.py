@@ -75,6 +75,17 @@ class Comment(Base):
 
     bus_line = relationship("BusLine", back_populates="comments")
 
+    # Reactions are deleted with the comment.
+    reactions = relationship(
+        "CommentReaction",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    # Reaction of the device that made the request ("positive",
+    # "negative" or None). Not stored; filled by the comment service.
+    my_reaction = None
+
     tags: Mapped[list[Tag]] = relationship(
         secondary=comment_tags,
         lazy="selectin",

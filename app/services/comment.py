@@ -1,10 +1,11 @@
 from datetime import date, time
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
+from app.models.reaction import CommentReaction
 from app.models.tag import Tag, comment_tags
 from app.services.bus_line import get_or_create_bus_line
 
@@ -87,6 +88,7 @@ def fetch_comments(
     section_start: int | None = None,
     section_end: int | None = None,
     sort: str = "newest",
+    client_id: str | None = None,
 ):
     """List comments, optionally filtered by line, section and tags.
 
@@ -127,32 +129,94 @@ def fetch_comments(
     offset = (page - 1) * limit
     comments = query.offset(offset).limit(limit).all()
 
+    fill_my_reaction(db, comments, client_id)
     return comments
 
 
-def interact_with_comment(db: Session, comment_id: int, interaction_type: str):
-    comment = db.query(Comment).filter(Comment.id == comment_id).first()
+REACTION_VALUES = {"positive": 1, "negative": -1}
+REACTION_NAMES = {1: "positive", -1: "negative"}
+
+
+def fill_my_reaction(db: Session, comments: list[Comment], client_id: str | None):
+    """Set comment.my_reaction for the device that made the request."""
+    if not client_id or not comments:
+        return
+
+    reactions = db.scalars(
+        select(CommentReaction).where(
+            CommentReaction.client_id == client_id,
+            CommentReaction.comment_id.in_([comment.id for comment in comments]),
+        )
+    )
+    by_comment = {reaction.comment_id: reaction.value for reaction in reactions}
+
+    for comment in comments:
+        comment.my_reaction = REACTION_NAMES.get(by_comment.get(comment.id))
+
+
+def refresh_interaction_counts(db: Session, comment: Comment):
+    """Recount the cached totals from comment_reactions."""
+    positive, negative = db.execute(
+        select(
+            func.count().filter(CommentReaction.value == 1),
+            func.count().filter(CommentReaction.value == -1),
+        ).where(CommentReaction.comment_id == comment.id)
+    ).one()
+
+    comment.interactions_positive = positive
+    comment.interactions_negative = negative
+
+
+def interact_with_comment(
+    db: Session,
+    comment_id: int,
+    interaction_type: str,
+    client_id: str,
+):
+    """Set, change or remove the reaction of one device to a comment.
+
+    interaction_type: "positive", "negative" or "remove". Sending the same
+    reaction twice changes nothing, so a device counts at most once.
+    """
+    comment = db.get(Comment, comment_id)
 
     if not comment:
         raise HTTPException(
             status_code=404,
             detail="Comment not found",
         )
-    
-    if interaction_type not in ("positive", "negative"):
+
+    if interaction_type not in ("positive", "negative", "remove"):
         raise HTTPException(
             status_code=400,
             detail="Invalid interaction type",
         )
 
-    if interaction_type == "positive":
-        comment.interactions_positive += 1
-    elif interaction_type == "negative":
-        comment.interactions_negative += 1
-    else:
-        return {"error": "Invalid interaction type"}
+    client_id = client_id.strip()
+    if not client_id:
+        raise HTTPException(
+            status_code=422,
+            detail="X-Client-Id header is required",
+        )
 
+    reaction = db.get(CommentReaction, (comment_id, client_id))
+
+    if interaction_type == "remove":
+        if reaction is not None:
+            db.delete(reaction)
+    elif reaction is None:
+        db.add(CommentReaction(
+            comment_id=comment_id,
+            client_id=client_id,
+            value=REACTION_VALUES[interaction_type],
+        ))
+    else:
+        reaction.value = REACTION_VALUES[interaction_type]
+
+    db.flush()
+    refresh_interaction_counts(db, comment)
     db.commit()
     db.refresh(comment)
 
+    fill_my_reaction(db, [comment], client_id)
     return comment

@@ -1,6 +1,6 @@
 from datetime import date, time
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -51,6 +51,8 @@ def fetch_comments(
     section_start: int | None = Query(default=None),
     section_end: int | None = Query(default=None),
     sort: str = Query(default="newest", pattern="^(newest|helpful)$"),
+    # Optional: fills my_reaction for this device.
+    x_client_id: str | None = Header(default=None),
 ):
     return comment_service.fetch_comments(
         db,
@@ -61,14 +63,21 @@ def fetch_comments(
         section_start=section_start,
         section_end=section_end,
         sort=sort,
+        client_id=x_client_id,
     )
 
 @router.post("/interact", response_model=CommentOut)
 def interact_with_comment(
     db: Session = Depends(get_db),
     comment_id: int = Query(),
-    interaction_type : str = Query(default="positive", pattern="^(positive|negative)$")
+    # "remove" takes back this device's reaction.
+    interaction_type: str = Query(
+        default="positive",
+        pattern="^(positive|negative|remove)$",
+    ),
+    # Anonymous UUID of the device (no login): one reaction per device.
+    x_client_id: str = Header(min_length=1),
 ):
     return comment_service.interact_with_comment(
-        db, comment_id, interaction_type
+        db, comment_id, interaction_type, x_client_id
     )
