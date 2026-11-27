@@ -46,6 +46,8 @@ async def add_on_the_run_rating(
         bus_line_id=bus_line.id,
         section_start=estimated_location["section_start"],
         section_end=estimated_location["section_end"],
+        start_stop_code=str(estimated_location["start_stop"]["stop_code"]),
+        end_stop_code=str(estimated_location["end_stop"]["stop_code"]),
         latitude=rating_data.latitude,
         longitude=rating_data.longitude,
         start_time=current_time,
@@ -72,6 +74,8 @@ def add_late_rating(
         bus_line_id=bus_line.id,
         section_start=rating_data.section_start,
         section_end=rating_data.section_end,
+        start_stop_code=rating_data.start_stop_code,
+        end_stop_code=rating_data.end_stop_code,
         start_time=rating_data.start_time,
         end_time=rating_data.end_time,
 

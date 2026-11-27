@@ -1,5 +1,5 @@
-from datetime import date, time
-from pydantic import BaseModel, Field, model_validator, field_validator
+from datetime import date, datetime, time
+from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 
 
 class OnTheRunRatingCreate(BaseModel):
@@ -9,6 +9,16 @@ class OnTheRunRatingCreate(BaseModel):
     longitude: float = 0
 
     crowdedness: float
+
+    @field_validator("crowdedness")
+    @classmethod
+    def validate_crowdedness(cls, value: float) -> float:
+        if value == -1 or 1 <= value <= 5:
+            return value
+
+        raise ValueError(
+            "Rating must be -1 (unanswered) or between 1 and 5"
+        )
 
 
 class LateRatingCreate(BaseModel):
@@ -28,6 +38,10 @@ class LateRatingCreate(BaseModel):
     travel_time_minutes: float = -1
 
     report_date: date | None = None
+
+    # Optional SPTrans stop codes (cp) of the section ends.
+    start_stop_code: str | None = None
+    end_stop_code: str | None = None
 
     # Problems picked in the form, as the texts sent by the frontend.
     infrastructure_questions_response: list[str] = Field(default_factory=list)
@@ -68,3 +82,44 @@ class LateRatingCreate(BaseModel):
         if self.end_time < self.start_time:
             raise ValueError("end_time must be greater than or equal to start_time")
         return self
+
+
+class RatingOut(BaseModel):
+    """Fields shared by both rating responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    rating_type: str
+    bus_line_id: str
+
+    section_start: int
+    section_end: int
+    start_stop_code: str | None
+    end_stop_code: str | None
+
+    # None for late ratings.
+    latitude: float | None
+    longitude: float | None
+
+    crowdedness: float
+
+    report_date: date
+    start_time: time
+    end_time: time
+    created_at: datetime
+    is_exception_day: bool
+
+
+class OnTheRunRatingOut(RatingOut):
+    pass
+
+
+class LateRatingOut(RatingOut):
+    perceived_safety: float
+    infrastructure: float
+    traffic_quality: float
+    travel_time_minutes: float
+
+    infrastructure_questions_response: list[str]
+    perceived_safety_questions_response: list[str]
