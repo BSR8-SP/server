@@ -2,14 +2,18 @@ from sqlalchemy.orm import Session
 from app.models.comment import Comment
 from fastapi import HTTPException
 
+from app.services.bus_line import get_or_create_bus_line
+
 def add_comment(
     db: Session,
     body: str = "",
     bus_line_id: str | None = None,
 ):
+    bus_line = get_or_create_bus_line(db, bus_line_id)
+
     comment = Comment(
         body=body,
-        bus_line_id=bus_line_id,
+        bus_line_id=bus_line.id,
     )
 
     db.add(comment)

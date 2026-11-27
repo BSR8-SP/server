@@ -51,7 +51,10 @@ class Rating(Base):
         nullable=False,
     )
 
-    bus_line: Mapped["BusLine"] = relationship("BusLine")
+    bus_line: Mapped["BusLine"] = relationship(
+        "BusLine",
+        back_populates="ratings",
+    )
 
     section_start: Mapped[int] = mapped_column(
         Integer,
