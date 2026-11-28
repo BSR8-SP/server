@@ -23,6 +23,30 @@ async def search_lines(sptrans: SPTransClient, term: str) -> list[dict]:
         raise HTTPException(status_code=502, detail=str(error))
 
 
+async def fetch_line_stops(
+    line: dict,
+    sptrans: SPTransClient,
+    gtfs: GTFS | None = None,
+) -> tuple[list[dict], str]:
+    """Stops of a SPTrans line (one direction) in route order, and their source.
+
+    The GTFS has every stop in route order, so it comes first. SPTrans
+    (Olho Vivo) is only the fallback: it returns part of the stops, sometimes
+    one or none, sorted by stop code instead of route order. The source is
+    "gtfs" or "sptrans".
+    """
+    gtfs = gtfs if gtfs is not None else get_gtfs()
+
+    stops = gtfs.route_stops(line_code(line), line["sl"])
+    if stops:
+        return stops, "gtfs"
+
+    try:
+        return await sptrans.fetch_stops(line["cl"]), "sptrans"
+    except SPTransError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+
+
 async def fetch_bus_lines(
     search: str,
     sptrans: SPTransClient,
@@ -85,10 +109,7 @@ async def fetch_route(
             ),
         )
 
-    try:
-        stops = await sptrans.fetch_stops(line["cl"])
-    except SPTransError as error:
-        raise HTTPException(status_code=502, detail=str(error))
+    stops, stops_source = await fetch_line_stops(line, sptrans, gtfs)
 
     # Prefer the street geometry from the GTFS shapes.txt. Without it, fall
     # back to straight lines between the stops.
@@ -125,12 +146,16 @@ async def fetch_route(
         "type": "FeatureCollection",
         "bus_line_code": code,
         "direction": direction,
+        # Where the stops came from: "gtfs" (complete, in route order) or
+        # "sptrans" (fallback; may miss stops and be out of order).
+        "stops_source": stops_source,
         "features": features,
     }
 
 async def bus_stop_positions(
     bus_line_code: str,
     sptrans: SPTransClient,
+    gtfs: GTFS | None = None,
 ) -> list[tuple[float, float]]:
     """
     Returns all bus stop coordinates in route order.
@@ -165,10 +190,7 @@ async def bus_stop_positions(
             detail=f"Route not found for bus line {code}",
         )
 
-    try:
-        stops = await sptrans.fetch_stops(line["cl"])
-    except SPTransError as error:
-        raise HTTPException(status_code=502, detail=str(error))
+    stops, _ = await fetch_line_stops(line, sptrans, gtfs)
 
     return [
         (float(stop["py"]), float(stop["px"]))

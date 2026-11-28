@@ -48,6 +48,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 
 from app.services.gtfs import GTFS
+from app.services.maps import fetch_line_stops
 from app.services.sptrans import SPTransClient, SPTransError
 
 
@@ -258,10 +259,7 @@ async def locate_bus_section(
     if line is None:
         raise not_found
 
-    try:
-        raw_stops = await sptrans.fetch_stops(line["cl"])
-    except SPTransError as error:
-        raise HTTPException(status_code=502, detail=str(error))
+    raw_stops, stops_source = await fetch_line_stops(line, sptrans, gtfs)
 
     # SPTrans: py is latitude, px is longitude.
     stops = [(float(stop["py"]), float(stop["px"])) for stop in raw_stops]
@@ -289,5 +287,6 @@ async def locate_bus_section(
         "distance_to_route_m": match.distance_to_route_m,
         "distance_along_route_m": match.distance_along_route_m,
         "route_source": "gtfs" if route else "stops",
+        "stops_source": stops_source,
         "on_route": match.distance_to_route_m <= max_distance_m,
     }

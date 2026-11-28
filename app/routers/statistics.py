@@ -4,7 +4,7 @@ from app.database.session import get_db
 from app.schemas.statistics import BusLineStatisticsSpecification, RatingMapElement
 from app.services import statistics as statistics_service
 from app.services.sptrans import SPTransClient, get_sptrans_client
-from app.services.gtfs import get_gtfs
+from app.services.gtfs import GTFS, get_gtfs
 from datetime import date, time
 
 router = APIRouter(
@@ -26,5 +26,8 @@ def get_statistics(spec: BusLineStatisticsSpecification,
 async def get_ratings_for_map(
     db: Session = Depends(get_db),
     sptrans_client : SPTransClient = Depends(get_sptrans_client),
+    gtfs: GTFS = Depends(get_gtfs),
 ):
-    return await statistics_service.get_all_ratings_for_map(db, sptrans_client)
+    return await statistics_service.get_all_ratings_for_map(
+        db, sptrans_client, gtfs
+    )

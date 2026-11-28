@@ -20,15 +20,18 @@ Rotas do mapa:
 
 ### Traçado das linhas (GTFS)
 
-O `fetch_route` desenha o trajeto pelas ruas usando o GTFS da SPTrans. Baixe o
-GTFS na área de desenvolvedores da SPTrans e copie `trips.txt` e `shapes.txt`
-para `data/gtfs/` (ou aponte outra pasta com a variável `GTFS_DIR`). A pasta
+O `fetch_route` desenha o trajeto pelas ruas usando o GTFS da SPTrans, e as
+paradas de todas as rotas (`fetch_route`, `locate_section`, avaliação
+on-the-run e `/statistics/map`) também saem do GTFS, completas e na ordem do
+trajeto. Baixe o GTFS na área de desenvolvedores da SPTrans e copie
+`trips.txt`, `shapes.txt`, `stop_times.txt` e `stops.txt` para `data/gtfs/`
+(ou aponte outra pasta com a variável `GTFS_DIR`). A pasta
 `data/gtfs/` está no `.gitignore` porque os arquivos são grandes.
 
 Para não precisar copiar os arquivos à mão, defina `GTFS_URL` com um link
 direto para o `.zip` do GTFS (por exemplo, um release no GitHub do grupo). Ao
-subir, o servidor baixa o `.zip` e extrai só o `trips.txt` e o `shapes.txt`
-se eles ainda não estiverem na pasta. O link precisa entregar o `.zip` em
+subir, o servidor baixa o `.zip` e extrai só esses quatro arquivos se algum
+deles ainda não estiver na pasta. O link precisa entregar o `.zip` em
 si, sem página de login ou de confirmação no meio.
 
 ```bash
@@ -38,3 +41,9 @@ export GTFS_URL="https://github.com/<org>/<repo>/releases/download/gtfs/gtfs.zip
 Sem esses arquivos, ou se a linha não estiver no GTFS, o trajeto liga as
 paradas em linha reta. A propriedade `source` do trajeto diz qual foi usado
 (`gtfs` ou `stops`).
+
+Sem `stop_times.txt` e `stops.txt`, ou se a linha não estiver neles, as
+paradas vêm da API Olho Vivo. Ela devolve só parte das paradas (às vezes uma
+ou nenhuma) e em ordem de código, não do trajeto, então os índices dos trechos
+ficam errados. O campo `stops_source` do `fetch_route` e do `locate_section`
+diz de onde vieram (`gtfs` ou `sptrans`).
