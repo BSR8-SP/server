@@ -10,16 +10,16 @@ def valid_payload(bus_line):
         "bus_line_id": bus_line.id,
         "section_start": 1,
         "section_end": 4,
-        "start_time": time(8, 0),
-        "end_time": time(8, 30),
+        "start_time": "08:00:00",
+        "end_time": "08:30:00",
         "crowdedness": 3,
         "perceived_safety": 4,
         "infrastructure": 2,
         "traffic_quality": 5,
         "travel_time_minutes": 3,
         "report_date": "2026-10-29",
-        "infrastructure_questions_response": [4, 3],
-        "perceived_safety_questions_response": [True],
+        "infrastructure_questions_response": ["ponto_sem_cobertura", "calcada_ruim"],
+        "perceived_safety_questions_response": ["sem_iluminacao"],
     }
 
 
@@ -133,15 +133,15 @@ def test_late_rating_json_responses(client, bus_line):
 
     data = response.json()
 
-    assert data["infrastructure_questions_response"] == [4, 3]
+    assert data["infrastructure_questions_response"] == ["ponto_sem_cobertura", "calcada_ruim"]
 
-    assert data["perceived_safety_questions_response"] == [True]
+    assert data["perceived_safety_questions_response"] == ["sem_iluminacao"]
 
 
 def test_late_rating_invalid_time_range(client, bus_line):
     payload = valid_payload(bus_line)
-    payload["start_time"] = time(8, 30)
-    payload["end_time"] = time(8, 0)
+    payload["start_time"] = "08:30:00"
+    payload["end_time"] = "08:00:00"
 
     response = client.post("/ratings/late", json=payload)
 
@@ -165,7 +165,6 @@ def test_late_rating_invalid_section_range(client, bus_line):
         "perceived_safety",
         "infrastructure",
         "traffic_quality",
-        "travel_time_minutes",
     ],
 )
 @pytest.mark.parametrize("value", [-5, -0.5, 0, 0.5, 6, 10])
@@ -225,3 +224,45 @@ def test_late_rating_persistence(db_session, client, bus_line):
     assert saved_rating.bus_line_id == bus_line.id
     assert saved_rating.crowdedness == 3
     assert saved_rating.report_date.isoformat() == "2026-10-29"
+
+
+@pytest.mark.parametrize("value", [-5, -0.5])
+def test_late_rating_invalid_travel_time(client, bus_line, value):
+    payload = valid_payload(bus_line)
+    payload["travel_time_minutes"] = value
+
+    response = client.post("/ratings/late", json=payload)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("value", [-1, 0, 0.5, 6, 45])
+def test_late_rating_valid_travel_time(client, bus_line, value):
+    payload = valid_payload(bus_line)
+    payload["travel_time_minutes"] = value
+
+    response = client.post("/ratings/late", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["travel_time_minutes"] == value
+
+
+def test_late_rating_problem_lists_default_to_empty(client, bus_line):
+    payload = valid_payload(bus_line)
+    del payload["infrastructure_questions_response"]
+    del payload["perceived_safety_questions_response"]
+
+    response = client.post("/ratings/late", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["infrastructure_questions_response"] == []
+    assert response.json()["perceived_safety_questions_response"] == []
+
+
+def test_late_rating_problem_lists_reject_non_strings(client, bus_line):
+    payload = valid_payload(bus_line)
+    payload["perceived_safety_questions_response"] = [{"a": 1}]
+
+    response = client.post("/ratings/late", json=payload)
+
+    assert response.status_code == 422
