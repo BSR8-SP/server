@@ -13,7 +13,7 @@ router = APIRouter(
 def create_comment(
     db: Session = Depends(get_db),
     body: str = "",
-    bus_line_id: str | None = None,
+    bus_line_id: str = Query(min_length=1),
 ):
     return comment_service.add_comment(db, body, bus_line_id)
 
@@ -31,7 +31,7 @@ def fetch_comments(
 @router.post("/interact")
 def interact_with_comment(
     db: Session = Depends(get_db),
-    comment_id : int = None,
+    comment_id: int = Query(),
     interaction_type : str = Query(default="positive", pattern="^(positive|negative)$")
 ):
     return comment_service.interact_with_comment(
