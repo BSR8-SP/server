@@ -20,7 +20,7 @@ from app.services.maps import bus_stop_positions
 # 1. DATABASE QUERIES
 # ============================================================
 
-async def apply_rating_filters(
+def apply_rating_filters(
     query,
     bus_line_id: str | None,
     section_start: int | None,
