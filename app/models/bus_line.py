@@ -90,3 +90,11 @@ class BusLine(Base):
         back_populates="bus_line",
         cascade="all, delete-orphan",
     )
+
+    # Cached stops, in route order (see app/services/line_stops.py).
+    stops = relationship(
+        "LineStop",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="LineStop.stop_index",
+    )
