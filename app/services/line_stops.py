@@ -8,8 +8,14 @@ from app import config
 from app.models.line_stop import LineStop
 from app.models.rating import now_gmt_minus_3
 from app.services.bus_line import get_or_create_bus_line, parse_bus_line_id
-from app.services.maps import line_code, origin_and_destination, search_lines
-from app.services.sptrans import SPTransClient, SPTransError
+from app.services.gtfs import GTFS
+from app.services.maps import (
+    fetch_line_stops,
+    line_code,
+    origin_and_destination,
+    search_lines,
+)
+from app.services.sptrans import SPTransClient
 
 
 def cached_stops(db: Session, bus_line_id: str) -> list[LineStop]:
@@ -40,8 +46,12 @@ async def download_stops(
     db: Session,
     bus_line_id: str,
     sptrans: SPTransClient,
+    gtfs: GTFS | None = None,
 ) -> list[LineStop]:
-    """Fetch the stops of a line direction from SPTrans and cache them."""
+    """Fetch the stops of a line direction and cache them.
+
+    The stops come from the GTFS when it has the line, else from SPTrans.
+    """
     code, direction = parse_bus_line_id(bus_line_id)
 
     # SPTrans directions are 1 and 2; bus_lines uses 0 and 1.
@@ -60,10 +70,7 @@ async def download_stops(
             detail=f"Route not found for bus line {bus_line_id}",
         )
 
-    try:
-        raw_stops = await sptrans.fetch_stops(line["cl"])
-    except SPTransError as error:
-        raise HTTPException(status_code=502, detail=str(error))
+    raw_stops, _ = await fetch_line_stops(line, sptrans, gtfs)
 
     origin, destination = origin_and_destination(line)
     bus_line = get_or_create_bus_line(
@@ -96,6 +103,7 @@ async def get_line_stops(
     db: Session,
     bus_line_id: str,
     sptrans: SPTransClient,
+    gtfs: GTFS | None = None,
 ) -> list[LineStop]:
     """Stops of a line direction in route order, using the cache.
 
@@ -107,7 +115,7 @@ async def get_line_stops(
         return stops
 
     try:
-        return await download_stops(db, bus_line_id, sptrans)
+        return await download_stops(db, bus_line_id, sptrans, gtfs)
     except HTTPException:
         db.rollback()
         if stops:
@@ -119,7 +127,8 @@ async def get_stop_positions(
     db: Session,
     bus_line_id: str,
     sptrans: SPTransClient,
+    gtfs: GTFS | None = None,
 ) -> list[tuple[float, float]]:
     """(latitude, longitude) of each stop, like maps.bus_stop_positions."""
-    stops = await get_line_stops(db, bus_line_id, sptrans)
+    stops = await get_line_stops(db, bus_line_id, sptrans, gtfs)
     return [(stop.latitude, stop.longitude) for stop in stops]

@@ -557,6 +557,7 @@ def build_rating_map_points(
 async def get_all_ratings_for_map(
     db: Session,
     sptrans_client: SPTransClient,
+    gtfs: GTFS | None = None,
 ):
     """Retrieve all ratings and expand them into bus stop map points."""
 
@@ -577,6 +578,7 @@ async def get_all_ratings_for_map(
             db,
             bus_line_id,
             sptrans_client,
+            gtfs,
         )
 
         map_points.extend(
