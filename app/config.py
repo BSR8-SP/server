@@ -1,5 +1,6 @@
 MIN_RATINGS_PER_STATISTIC = 0
 MIN_PROBLEM_PERCENTAGE = 5.0
+MAX_SCORE_STD_DEV = 1.5
 
 def min_ratings_per_statistic() -> int:
     """
@@ -12,4 +13,4 @@ def min_problem_percentage() -> float:
     return MIN_PROBLEM_PERCENTAGE
 
 def max_score_std_dev() -> float:
-    return 1.5
+    return MAX_SCORE_STD_DEV
