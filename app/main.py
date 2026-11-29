@@ -14,7 +14,6 @@ from app.services.sptrans import sptrans_client
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    # Downloads the GTFS when GTFS_URL is set and the files are missing.
     await asyncio.to_thread(gtfs.download_if_missing)
     yield
     await sptrans_client.close()
@@ -22,16 +21,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(template.router)
 app.include_router(comment.router)
 app.include_router(rating.router)
 app.include_router(maps.router)
 app.include_router(statistics.router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)

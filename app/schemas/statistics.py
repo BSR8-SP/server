@@ -15,6 +15,14 @@ class BusLineStatisticsSpecification(BaseModel):
 
     week_days: list[int] | None = None
 
+class BusLineStatisticsMapSpecification(BaseModel):
+    bus_line_id: str
+
+    start_time: time
+    end_time: time
+
+    week_days: list[int] | None = None
+
 class RatingMapElement(BaseModel):
     id: int
     latitude: float

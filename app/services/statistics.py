@@ -7,7 +7,7 @@ from datetime import time
 from sqlalchemy.orm import Session
 from sqlalchemy import func, cast, Integer, case
 
-from app.schemas.statistics import BusLineStatisticsSpecification
+from app.schemas.statistics import BusLineStatisticsSpecification, BusLineStatisticsMapSpecification
 from app.models.rating import LateRating, OnTheRunRating, Rating
 from app import config
 
@@ -151,6 +151,15 @@ def calculate_average(scores: list[float]) -> float:
     return sum(valid_scores) / len(valid_scores)
 
 
+def calculate_optional_average(scores: list[float]) -> float | None:
+    """Calculate a rounded average, or None when there are no valid scores."""
+
+    if not scores:
+        return None
+
+    return round(sum(scores) / len(scores), 2)
+
+
 def get_valid_scores(ratings, attribute: str):
     """Extract valid scores from a rating attribute."""
 
@@ -200,6 +209,55 @@ def calculate_rating_averages(
         )
 
     return averages
+
+
+def calculate_hourly_averages(ratings: list[Rating]) -> list[dict]:
+    """Calculate average rating scores for each hour of the day."""
+
+    ratings_by_hour = [[] for _ in range(24)]
+
+    for rating in ratings:
+        start_hour = rating.start_time.hour
+        end_hour = rating.end_time.hour
+
+        # Include every hour covered by the rating.
+        current_hour = start_hour
+        while current_hour != end_hour:
+            ratings_by_hour[current_hour].append(rating)
+            current_hour = (current_hour + 1) % 24
+
+    hourly_averages = []
+
+    for hour, hour_ratings in enumerate(ratings_by_hour):
+        late_ratings = [
+            rating
+            for rating in hour_ratings
+            if isinstance(rating, LateRating)
+        ]
+
+        scores_by_attribute = {
+            "average_crowdedness": get_valid_scores(hour_ratings, "crowdedness"),
+            "average_infrastructure": get_valid_scores(
+                late_ratings, "infrastructure"
+            ),
+            "average_perceived_safety": get_valid_scores(
+                late_ratings, "perceived_safety"
+            ),
+            "average_traffic_quality": get_valid_scores(
+                late_ratings, "traffic_quality"
+            ),
+        }
+
+        element = {
+            "start_time": time(hour, 0).strftime("%H:%M"),
+            "end_time": time((hour + 1) % 24, 0).strftime("%H:%M"),
+            "rating_count": len(hour_ratings),
+        }
+        for attribute, scores in scores_by_attribute.items():
+            element[attribute] = calculate_optional_average(scores)
+        hourly_averages.append(element)
+
+    return hourly_averages
 
 
 def calculate_overall_average(averages: dict) -> float:
@@ -400,6 +458,7 @@ def calculate_average_travel_time(
 def build_statistics_response(
     spec: BusLineStatisticsSpecification,
     averages: dict,
+    hourly_averages: list[dict],
     average_score: float,
     std_score: float,
     average_travel_time: float | None,
@@ -423,6 +482,7 @@ def build_statistics_response(
         "average_traffic_quality": round(
             averages["average_traffic_quality"], 2
         ),
+        "hourly_averages": hourly_averages,
         "std_score": round(std_score, 2),
         "average_travel_time_minutes": (
             round(average_travel_time, 2)
@@ -455,6 +515,19 @@ def get_bus_line_statistics(
         week_days=spec.week_days,
         strict=False,
     )
+
+    # The graph spans the whole day, regardless of the requested time range.
+    hourly_ratings = get_ratings_in_date_range(
+        db=db,
+        bus_line_id=spec.bus_line_id,
+        section_start=spec.section_start,
+        section_end=spec.section_end,
+        start_time=None,
+        end_time=None,
+        week_days=spec.week_days,
+        strict=False,
+    )
+    hourly_averages = calculate_hourly_averages(hourly_ratings)
 
     # Organize ratings
     grouped_ratings = split_ratings_by_type(ratings)
@@ -499,6 +572,7 @@ def get_bus_line_statistics(
     return build_statistics_response(
         spec=spec,
         averages=averages,
+        hourly_averages=hourly_averages,
         average_score=average_score,
         std_score=std_score,
         average_travel_time=average_travel_time,
@@ -508,6 +582,76 @@ def get_bus_line_statistics(
 
 
 
+
+
+
+
+#######################################
+#  Bus line sectioned map
+#######################################
+def get_sectioned_map_statistics(
+    spec: BusLineStatisticsMapSpecification,
+    db: Session,
+):
+    """Aggregate late-rating scores for each consecutive stop section."""
+
+    ratings = get_ratings_in_date_range(
+        db=db,
+        bus_line_id=spec.bus_line_id,
+        section_start=None,
+        section_end=None,
+        start_time=spec.start_time,
+        end_time=spec.end_time,
+        week_days=spec.week_days,
+        strict=False,
+    )
+
+    ratings_by_section = defaultdict(list)
+    for rating in ratings:
+        for section_start in range(rating.section_start, rating.section_end):
+            ratings_by_section[section_start].append(rating)
+
+    if not ratings_by_section:
+        return []
+
+    first_section = min(ratings_by_section)
+    last_section = max(ratings_by_section)
+    section_statistics = []
+    for section_start in range(first_section, last_section + 1):
+        section_ratings = ratings_by_section.get(section_start, [])
+        late_ratings = [
+            rating
+            for rating in section_ratings
+            if isinstance(rating, LateRating)
+        ]
+        section_statistics.append({
+            "section_start": section_start,
+            "section_end": section_start + 1,
+            "average_crowdedness": calculate_optional_average(
+                get_valid_scores(late_ratings, "crowdedness")
+            ),
+            "average_perceived_safety": calculate_optional_average(
+                get_valid_scores(late_ratings, "perceived_safety")
+            ),
+            "average_infrastructure": calculate_optional_average(
+                get_valid_scores(late_ratings, "infrastructure")
+            ),
+            "average_traffic_quality": calculate_optional_average(
+                get_valid_scores(late_ratings, "traffic_quality")
+            ),
+        })
+
+    return {
+        "spec":spec,
+        "values":section_statistics
+    }
+
+
+#######################################
+#
+#  General Map
+#
+#######################################
 def build_rating_map_points(
     ratings: list[Rating],
     stops: list[tuple[float, float]],
