@@ -12,7 +12,7 @@ router = APIRouter(
     tags=["statistics"],
 )
 
-@router.post("/bus-line")
+@router.get("/bus-line")
 def get_statistics(spec: BusLineStatisticsSpecification, 
                    db: Session = Depends(get_db)):
     
