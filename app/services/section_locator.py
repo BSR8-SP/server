@@ -48,7 +48,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 
 from app.services.gtfs import GTFS
-from app.services.maps import fetch_line_stops
+from app.services.maps import fetch_line_stops, sptrans_direction
 from app.services.sptrans import SPTransClient, SPTransError
 
 
@@ -235,7 +235,7 @@ async def locate_bus_section(
     """Section of a bus line direction where a person is.
 
     bus_line_code and direction follow fetch_route: "875A-10" and the
-    SPTrans direction 1 or 2.
+    direction 0 or 1 (SPTrans sl 1 or 2).
     """
     code = bus_line_code.strip().upper()
     not_found = HTTPException(
@@ -252,7 +252,7 @@ async def locate_bus_section(
         (
             line for line in lines
             if f"{line['lt']}-{line['tl']}".upper() == code
-            and line["sl"] == direction
+            and line["sl"] == sptrans_direction(direction)
         ),
         None,
     )
@@ -277,7 +277,7 @@ async def locate_bus_section(
         "bus_line_code": code,
         "direction": direction,
         # Same format as BusLine.id, ready for the rating routes.
-        "bus_line_id": f"{code}.{direction - 1}",
+        "bus_line_id": f"{code}.{direction}",
         "section_start": match.section_start,
         "section_end": match.section_end,
         "start_stop": {"stop_code": start_stop["cp"], "name": start_stop["np"]},
