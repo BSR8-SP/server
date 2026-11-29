@@ -15,6 +15,7 @@ from datetime import date, time
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
 from app import config
 from app.models.bus_line import BusLine
@@ -706,3 +707,25 @@ def test_st42_rota_do_mapa(client, db_session, lines, monkeypatch):
     assert len(data) == 2
     assert data[0]["crowdedness"] is None
     assert (data[0]["latitude"], data[0]["longitude"]) == STOPS[0]
+
+
+def test_st43_mapa_pula_linha_nao_encontrada(client, db_session, lines, monkeypatch):
+    """ST-43 | statistics | CB | I. Linha sem rota (404) é pulada; as outras continuam no mapa."""
+
+    async def fake_stop_positions(db, bus_line_id, sptrans_client, gtfs):
+        if bus_line_id == OTHER_LINE:
+            raise HTTPException(status_code=404, detail="Route not found")
+        return STOPS
+
+    monkeypatch.setattr(st, "get_stop_positions", fake_stop_positions)
+    ids = save(
+        db_session,
+        bad=late(bus_line_id=OTHER_LINE, section_start=0, section_end=1),
+        good=late(section_start=0, section_end=1),
+    )
+
+    response = client.get("/statistics/map")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert [point["id"] for point in data] == [ids["good"], ids["good"]]
