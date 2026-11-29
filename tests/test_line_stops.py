@@ -97,7 +97,7 @@ def test_ls04_sem_cache_baixa_e_grava(db_session):
 
     assert [(s.stop_index, s.stop_code, s.name) for s in stops] == [(0, "10", "NOVA A"), (1, "20", "NOVA B")]
     line = db_session.get(BusLine, LINE)
-    assert (line.origin, line.destination) == ("PERDIZES", "AEROPORTO")
+    assert (line.origin, line.destination) == ("AEROPORTO", "PERDIZES")
     assert db_session.query(LineStop).count() == 2
 
 

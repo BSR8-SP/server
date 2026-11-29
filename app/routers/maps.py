@@ -21,7 +21,7 @@ async def fetch_bus_lines_by_name(
 @router.get("/fetch_route")
 async def fetch_route_geometry(
     bus_line_code: str = Query(min_length=1),
-    direction: int = Query(ge=1, le=2),
+    direction: int = Query(ge=0, le=1),
     sptrans: SPTransClient = Depends(get_sptrans_client),
     gtfs: GTFS = Depends(get_gtfs),
 ):
@@ -31,7 +31,7 @@ async def fetch_route_geometry(
 @router.get("/locate_section")
 async def locate_section_by_position(
     bus_line_code: str = Query(min_length=1),
-    direction: int = Query(ge=1, le=2),
+    direction: int = Query(ge=0, le=1),
     latitude: float = Query(ge=-90, le=90),
     longitude: float = Query(ge=-180, le=180),
     max_distance_m: float = Query(default=DEFAULT_MAX_DISTANCE_M, gt=0),

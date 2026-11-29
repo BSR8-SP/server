@@ -4,6 +4,12 @@ from app.services.gtfs import GTFS, get_gtfs
 from app.services.sptrans import SPTransClient, SPTransError
 
 
+def sptrans_direction(direction: int) -> int:
+    # The API uses directions 0 and 1 (like BusLine.id "875A-10.0" and the
+    # GTFS direction_id); SPTrans "sl" is 1 or 2.
+    return direction + 1
+
+
 def line_code(line: dict) -> str:
     # The code shown on the bus sign, e.g. "875A-10".
     return f"{line['lt']}-{line['tl']}"
@@ -37,7 +43,7 @@ async def fetch_line_stops(
     """
     gtfs = gtfs if gtfs is not None else get_gtfs()
 
-    stops = gtfs.route_stops(line_code(line), line["sl"])
+    stops = gtfs.route_stops(line_code(line), line["sl"] - 1)
     if stops:
         return stops, "gtfs"
 
@@ -72,7 +78,7 @@ async def fetch_bus_lines(
 
         bus_lines.append({
             "bus_line_code": code,
-            "direction": line["sl"],
+            "direction": line["sl"] - 1,
             "origin": origin,
             "destination": destination,
             "circular": line["lc"],
@@ -96,7 +102,7 @@ async def fetch_route(
         (
             line for line in lines
             if line_code(line).upper() == code
-            and line["sl"] == direction
+            and line["sl"] == sptrans_direction(direction)
         ),
         None,
     )
@@ -171,7 +177,7 @@ async def bus_stop_positions(
             detail="Bus line code must end with .0 or .1",
         )
 
-    direction = int(direction_suffix) + 1
+    direction = int(direction_suffix)
 
     lines = await search_lines(sptrans, code.split("-")[0].upper())
 
@@ -179,7 +185,7 @@ async def bus_stop_positions(
         (
             line for line in lines
             if line_code(line).upper() == code.upper()
-            and line["sl"] == direction
+            and line["sl"] == sptrans_direction(direction)
         ),
         None,
     )

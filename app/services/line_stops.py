@@ -14,6 +14,7 @@ from app.services.maps import (
     line_code,
     origin_and_destination,
     search_lines,
+    sptrans_direction,
 )
 from app.services.sptrans import SPTransClient
 
@@ -54,13 +55,12 @@ async def download_stops(
     """
     code, direction = parse_bus_line_id(bus_line_id)
 
-    # SPTrans directions are 1 and 2; bus_lines uses 0 and 1.
     lines = await search_lines(sptrans, code.split("-")[0].upper())
     line = next(
         (
             line for line in lines
             if line_code(line).upper() == code.upper()
-            and line["sl"] == direction + 1
+            and line["sl"] == sptrans_direction(direction)
         ),
         None,
     )

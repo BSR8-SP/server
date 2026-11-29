@@ -4,6 +4,7 @@ import json
 from statistics import pstdev
 from datetime import time
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func, cast, Integer, case
 
@@ -574,12 +575,17 @@ async def get_all_ratings_for_map(
     # Stops come from the line_stops cache (SPTrans only when missing/old).
     for bus_line_id, line_ratings in ratings_by_line.items():
 
-        stops = await get_stop_positions(
-            db,
-            bus_line_id,
-            sptrans_client,
-            gtfs,
-        )
+        # A line that cannot be found (no GTFS/SPTrans route) is skipped,
+        # so one bad line does not turn the whole map into a 404.
+        try:
+            stops = await get_stop_positions(
+                db,
+                bus_line_id,
+                sptrans_client,
+                gtfs,
+            )
+        except HTTPException:
+            continue
 
         map_points.extend(
             build_rating_map_points(
