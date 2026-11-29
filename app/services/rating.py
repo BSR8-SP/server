@@ -28,8 +28,7 @@ async def add_on_the_run_rating(
     current_date = datetime.now(GMT_MINUS_3)
     current_time = current_date.time()
     simple_code, bus_line_direction = parse_bus_line_id(rating_data.bus_line_id)
-    # SPTrans directions are 1 and 2; bus_lines uses 0 and 1.
-    direction = bus_line_direction + 1
+    direction = bus_line_direction
 
     estimated_location = await locate_bus_section(
         bus_line_code=simple_code,
