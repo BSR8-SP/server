@@ -18,7 +18,7 @@ def get_statistics(spec: BusLineStatisticsSpecification,
     
     return statistics_service.get_bus_line_statistics(spec, db)
 
-@router.post("/bus-line-map")
+@router.get("/bus-line-map")
 def get_sectioned_map(spec: BusLineStatisticsMapSpecification, 
                    db: Session = Depends(get_db)):
     
