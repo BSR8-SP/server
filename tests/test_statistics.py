@@ -686,3 +686,23 @@ def test_st41_tempo_com_laco_vazio_e_tempo_none():
     """ST-41 | statistics | CB (fluxo) | U. Laço vazio; p-uso travel_time is not None F."""
     assert st.calculate_average_travel_time([], 2, 3) is None
     assert st.calculate_average_travel_time([trip(2, 3, None)], 2, 3) is None
+
+
+# --- Rota do mapa (I) ---------------------------------------------------------
+
+def test_st42_rota_do_mapa(client, db_session, lines, monkeypatch):
+    """ST-42 | statistics | CB | I. GET /statistics/map: um ponto por parada coberta, no formato RatingMapElement."""
+
+    async def fake_stop_positions(db, bus_line_id, sptrans_client, gtfs):
+        return STOPS
+
+    monkeypatch.setattr(st, "get_stop_positions", fake_stop_positions)
+    save(db_session, a=late(section_start=0, section_end=1, crowdedness=-1))
+
+    response = client.get("/statistics/map")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 2
+    assert data[0]["crowdedness"] is None
+    assert (data[0]["latitude"], data[0]["longitude"]) == STOPS[0]
