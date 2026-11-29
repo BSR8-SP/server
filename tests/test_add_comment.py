@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 import pytest
 
 from sqlalchemy.exc import IntegrityError
@@ -46,14 +47,16 @@ def test_add_comment_persists_to_database(db_session, bus_line):
 
 
 def test_add_comment_invalid_bus_line(db_session):
-    with pytest.raises(IntegrityError):
+    # Since step 2 the id is checked before saving ("<code>.<0|1>"), and
+    # lines in that format are created on demand.
+    with pytest.raises(HTTPException) as error:
         add_comment(
             db_session,
             "Invalid bus line!",
             "9999",
         )
 
-    db_session.rollback()
+    assert error.value.status_code == 422
 
     assert db_session.query(Comment).count() == 0
 

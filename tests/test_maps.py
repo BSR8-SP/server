@@ -367,7 +367,11 @@ GTFS_ZIP_FILES = {
                  "875A-10,USD,875A-10-0,Aeroporto,0,100\n",
     "shapes.txt": "shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\n"
                   "100,-23.10,-46.10,1\n",
-    "stops.txt": "not needed\n",
+    "stop_times.txt": "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                      "875A-10-0,08:00:00,08:00:00,1,1\n",
+    "stops.txt": "stop_id,stop_name,stop_desc,stop_lat,stop_lon\n"
+                 "1,PARADA,,-23.10,-46.10\n",
+    "agency.txt": "not needed\n",
 }
 
 
@@ -390,12 +394,18 @@ def test_gtfs_download_extracts_only_needed_files(tmp_path):
 
     assert gtfs.download_if_missing(http) is True
     assert requests == ["https://example.test/gtfs.zip"]
-    assert sorted(path.name for path in folder.iterdir()) == ["shapes.txt", "trips.txt"]
+    # Since the GTFS stops patch, stop_times.txt and stops.txt are needed too.
+    assert sorted(path.name for path in folder.iterdir()) == [
+        "shapes.txt", "stop_times.txt", "stops.txt", "trips.txt",
+    ]
     assert gtfs.route_coordinates("875A-10", 1) == [[-46.10, -23.10]]
 
 
 def test_gtfs_download_skipped_when_files_exist(tmp_path):
     write_gtfs(tmp_path)
+    # All GTFS_FILES must exist to skip the download (stops included).
+    (tmp_path / "stop_times.txt").write_text(GTFS_ZIP_FILES["stop_times.txt"])
+    (tmp_path / "stops.txt").write_text(GTFS_ZIP_FILES["stops.txt"])
     http, requests = http_returning(httpx.Response(500))
     gtfs = GTFS(tmp_path, url="https://example.test/gtfs.zip")
 

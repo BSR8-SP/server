@@ -133,7 +133,8 @@ def test_late_rating_json_responses(client, bus_line):
 
     data = response.json()
 
-    assert data["infrastructure_questions_response"] == ["ponto_sem_cobertura", "calcada_ruim"]
+    # Problems are stored in rating_problems and come back in alphabetical order.
+    assert data["infrastructure_questions_response"] == ["calcada_ruim", "ponto_sem_cobertura"]
 
     assert data["perceived_safety_questions_response"] == ["sem_iluminacao"]
 
