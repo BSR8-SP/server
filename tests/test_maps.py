@@ -75,7 +75,7 @@ def status_of(coroutine):
     return error.value.status_code
 
 
-def route(code="875A-10", direction=1, sptrans=None, gtfs=None):
+def route(code="875A-10", direction=0, sptrans=None, gtfs=None):
     return run(maps.fetch_route(code, direction, sptrans or FakeSPTrans(), gtfs or FakeGTFS()))
 
 
@@ -86,10 +86,11 @@ def kinds(result):
 # --- Funções auxiliares ------------------------------------------------------
 
 def test_mp01_codigo_e_terminais():
-    """MP-01 | maps | CB | U. line_code; origin_and_destination com sl 1 (O1-V) e 2 (O1-F)."""
+    """MP-01 | maps | CB | U. line_code; origin_and_destination com sl 1 (O1-F) e 2 (O1-V); sptrans_direction 0 → 1, 1 → 2."""
     assert maps.line_code(LINES[0]) == "875A-10"
-    assert maps.origin_and_destination(LINES[0]) == ("PERDIZES", "AEROPORTO")
-    assert maps.origin_and_destination(LINES[1]) == ("AEROPORTO", "PERDIZES")
+    assert maps.origin_and_destination(LINES[0]) == ("AEROPORTO", "PERDIZES")
+    assert maps.origin_and_destination(LINES[1]) == ("PERDIZES", "AEROPORTO")
+    assert (maps.sptrans_direction(0), maps.sptrans_direction(1)) == (1, 2)
 
 
 def test_mp02_busca_falha():
@@ -134,17 +135,17 @@ def test_mp06_busca_em_branco():
 def test_mp07_busca_por_codigo():
     """MP-07 | maps | CB | U. "875a": os 2 sentidos de 875A-10, ordenados; 875P e 1875 saem (B4 V/F)."""
     assert bus_lines("875a") == [
+        {"bus_line_code": "875A-10", "direction": 0, "origin": "AEROPORTO",
+         "destination": "PERDIZES", "circular": False},
         {"bus_line_code": "875A-10", "direction": 1, "origin": "PERDIZES",
          "destination": "AEROPORTO", "circular": False},
-        {"bus_line_code": "875A-10", "direction": 2, "origin": "AEROPORTO",
-         "destination": "PERDIZES", "circular": False},
     ]
 
 
 def test_mp08_busca_parcial():
     """MP-08 | maps | CP | U. "875": substring em qualquer parte do código (875A, 875P, 1875)."""
     codes = [(line["bus_line_code"], line["direction"]) for line in bus_lines("875")]
-    assert codes == [("1875-10", 1), ("875A-10", 1), ("875A-10", 2), ("875P-10", 1)]
+    assert codes == [("1875-10", 0), ("875A-10", 0), ("875A-10", 1), ("875P-10", 0)]
 
 
 def test_mp09_busca_por_terminal():
@@ -173,7 +174,7 @@ def test_mp12_geojson_com_paradas():
     result = route()
 
     assert result["type"] == "FeatureCollection"
-    assert (result["bus_line_code"], result["direction"], result["stops_source"]) == ("875A-10", 1, "sptrans")
+    assert (result["bus_line_code"], result["direction"], result["stops_source"]) == ("875A-10", 0, "sptrans")
     line, *points = result["features"]
     assert line["geometry"] == {"type": "LineString",
                                 "coordinates": [[s["px"], s["py"]] for s in STOPS]}
@@ -187,12 +188,12 @@ def test_mp12_geojson_com_paradas():
 
 def test_mp13_codigo_desconhecido():
     """MP-13 | maps | CB | U. Código que a SPTrans não tem: R1 (código) F, R2-V, 404."""
-    assert status_of(maps.fetch_route("875A-11", 1, FakeSPTrans(), FakeGTFS())) == 404
+    assert status_of(maps.fetch_route("875A-11", 0, FakeSPTrans(), FakeGTFS())) == 404
 
 
 def test_mp14_sentido_desconhecido():
     """MP-14 | maps | CB | U. 875P-10 só tem sentido 1; pedir o 2: R1 (sentido) F, 404."""
-    assert status_of(maps.fetch_route("875P-10", 2, FakeSPTrans(), FakeGTFS())) == 404
+    assert status_of(maps.fetch_route("875P-10", 1, FakeSPTrans(), FakeGTFS())) == 404
 
 
 def test_mp15_uma_parada_sem_linha():
@@ -239,15 +240,15 @@ def api():
 
 
 @pytest.mark.parametrize("params, status", [
-    ({"bus_line_code": "875A-10", "direction": 0}, 422),
+    ({"bus_line_code": "875A-10", "direction": -1}, 422),
+    ({"bus_line_code": "875A-10", "direction": 0}, 200),
     ({"bus_line_code": "875A-10", "direction": 1}, 200),
-    ({"bus_line_code": "875A-10", "direction": 2}, 200),
-    ({"bus_line_code": "875A-10", "direction": 3}, 422),
-    ({"bus_line_code": "", "direction": 1}, 422),
-    ({"direction": 1}, 422),
+    ({"bus_line_code": "875A-10", "direction": 2}, 422),
+    ({"bus_line_code": "", "direction": 0}, 422),
+    ({"direction": 0}, 422),
 ])
 def test_mp20_limites_de_fetch_route(api, params, status):
-    """MP-20 | maps | CP | I. GET /maps/fetch_route: direction 0..3 e código vazio ou ausente."""
+    """MP-20 | maps | CP | I. GET /maps/fetch_route: direction -1..2 e código vazio ou ausente."""
     client, _ = api
     assert client.get("/maps/fetch_route", params=params).status_code == status
 
@@ -256,7 +257,7 @@ def test_mp20_fetch_route_sptrans_fora_do_ar(api):
     """MP-20 | maps | CB | I. GET /maps/fetch_route com SPTrans fora do ar: 502."""
     client, sptrans = api
     sptrans.fail_search = True
-    response = client.get("/maps/fetch_route", params={"bus_line_code": "875A-10", "direction": 1})
+    response = client.get("/maps/fetch_route", params={"bus_line_code": "875A-10", "direction": 0})
     assert response.status_code == 502
 
 

@@ -103,7 +103,7 @@ def run(coroutine):
     return asyncio.run(coroutine)
 
 
-def locate(code="875A-10", direction=1, lat=LAT, lon=-46.655, sptrans=None,
+def locate(code="875A-10", direction=0, lat=LAT, lon=-46.655, sptrans=None,
            gtfs=None, **kwargs):
     return run(locate_bus_section(
         code, direction, lat, lon,
@@ -342,9 +342,9 @@ def test_sl21_codigo_nao_encontrado():
 
 
 def test_sl22_sentido_nao_encontrado():
-    """SL-22 | section_locator | CB | U. 875A-10 sentido 2, SPTrans só tem sl = 1: B2 (sentido) F, 404."""
+    """SL-22 | section_locator | CB | U. 875A-10 sentido 1 (sl 2), SPTrans só tem sl = 1: B2 (sentido) F, 404."""
     sptrans = FakeSPTrans(lines=[LINES[0]])
-    assert status_of(direction=2, sptrans=sptrans) == 404
+    assert status_of(direction=1, sptrans=sptrans) == 404
 
 
 def test_sl23_codigo_com_minuscula_e_espacos():
@@ -388,9 +388,9 @@ def test_sl26_shape_do_gtfs():
 
 
 def test_sl27_formato_do_id_e_paradas():
-    """SL-27 | section_locator | CP | U. Sentido 1 → 875A-10.0, sentido 2 → 875A-10.1; start/end_stop com cp e np."""
-    going = locate(direction=1)
-    back = locate(direction=2)
+    """SL-27 | section_locator | CP | U. Sentido 0 → 875A-10.0, sentido 1 → 875A-10.1; start/end_stop com cp e np."""
+    going = locate(direction=0)
+    back = locate(direction=1)
 
     assert going["bus_line_id"] == "875A-10.0"
     assert back["bus_line_id"] == "875A-10.1"
@@ -419,14 +419,14 @@ def api():
     app.dependency_overrides.clear()
 
 
-VALID = {"bus_line_code": "875A-10", "direction": 1, "latitude": LAT, "longitude": -46.655}
+VALID = {"bus_line_code": "875A-10", "direction": 0, "latitude": LAT, "longitude": -46.655}
 
 
 @pytest.mark.parametrize("change, status", [
-    ({"direction": 0}, 422),
+    ({"direction": -1}, 422),
+    ({"direction": 0}, 200),
     ({"direction": 1}, 200),
-    ({"direction": 2}, 200),
-    ({"direction": 3}, 422),
+    ({"direction": 2}, 422),
     ({"latitude": 90}, 200),
     ({"latitude": 90.1}, 422),
     ({"longitude": 180}, 200),
