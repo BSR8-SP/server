@@ -10,8 +10,8 @@ def line_code(line: dict) -> str:
 
 
 def origin_and_destination(line: dict) -> tuple[str, str]:
-    # Direction 1 goes from the main terminal (tp) to the secondary one (ts).
-    if line["sl"] == 1:
+    # Direction 2 goes from the main terminal (tp) to the secondary one (ts).
+    if line["sl"] == 2:
         return line["tp"], line["ts"]
     return line["ts"], line["tp"]
 
