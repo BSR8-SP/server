@@ -91,28 +91,28 @@ def test_gt01_pasta_vazia(tmp_path):
 
     assert gtfs.available() is False
     assert gtfs.stops_available() is False
-    assert gtfs.route_coordinates("875A-10", 0) is None
-    assert gtfs.route_stops("875A-10", 0) is None
+    assert gtfs.route_coordinates("875A-10", 1) is None
+    assert gtfs.route_stops("875A-10", 1) is None
 
 
 def test_gt02_shape_em_ordem(tmp_path):
-    """GT-02 | gtfs | CB + CP | U. Shape ordenado por sequência; sentido 0 → direction_id 0; código minúsculo: C1-F, C2-F, C3."""
+    """GT-02 | gtfs | CB + CP | U. Shape ordenado por sequência; sentido 1 → direction_id 0 (a API soma 1); código minúsculo: C1-F, C2-F, C3."""
     gtfs = write(tmp_path, ALL_FILES)
 
-    assert gtfs.route_coordinates("875a-10", 0) == [[-46.10, -23.10]]
-    assert gtfs.route_coordinates("875A-10", 1) == [
+    assert gtfs.route_coordinates("875a-10", 1) == [[-46.10, -23.10]]
+    assert gtfs.route_coordinates("875A-10", 2) == [
         [-46.50, -23.40], [-46.60, -23.50], [-46.70, -23.60],
     ]
 
 
 def test_gt03_linha_fora_do_gtfs(tmp_path):
     """GT-03 | gtfs | CB | U. Linha que não está em trips.txt: C2-V, None."""
-    assert write(tmp_path, ALL_FILES).route_coordinates("9999-10", 0) is None
+    assert write(tmp_path, ALL_FILES).route_coordinates("9999-10", 1) is None
 
 
 def test_gt04_shape_sem_pontos(tmp_path):
     """GT-04 | gtfs | CB | U. shape_id sem pontos em shapes.txt: read_shape vazio vira None."""
-    assert write(tmp_path, ALL_FILES).route_coordinates("8000-10", 0) is None
+    assert write(tmp_path, ALL_FILES).route_coordinates("8000-10", 1) is None
 
 
 def test_gt05_trips_lido_uma_vez(tmp_path, monkeypatch):
@@ -136,7 +136,7 @@ def test_gt05_trips_lido_uma_vez(tmp_path, monkeypatch):
 
 def test_gt06_paradas_em_ordem_e_formato(tmp_path):
     """GT-06 | gtfs | CB + CP | U. Ordem de stop_sequence; cp numérico e texto (S2 V/F); stop_desc vazio vira None (S3); parada fora de stops.txt pulada (RS3-F)."""
-    stops = write(tmp_path, ALL_FILES).route_stops("875A-10", 0)
+    stops = write(tmp_path, ALL_FILES).route_stops("875A-10", 1)
 
     assert stops == [
         {"cp": 30, "np": "PARADA TRINTA", "ed": None, "py": -23.10, "px": -46.10},
@@ -147,12 +147,12 @@ def test_gt06_paradas_em_ordem_e_formato(tmp_path):
 
 def test_gt07_viagem_fora_do_gtfs(tmp_path):
     """GT-07 | gtfs | CB | U. Linha sem viagem em trips.txt: RS2-V, None."""
-    assert write(tmp_path, ALL_FILES).route_stops("9999-10", 0) is None
+    assert write(tmp_path, ALL_FILES).route_stops("9999-10", 1) is None
 
 
 def test_gt08_nenhuma_parada_conhecida(tmp_path):
     """GT-08 | gtfs | CB | U. Todas as paradas da viagem fora de stops.txt: lista vazia vira None (RS4)."""
-    assert write(tmp_path, ALL_FILES).route_stops("875A-10", 1) is None
+    assert write(tmp_path, ALL_FILES).route_stops("875A-10", 2) is None
 
 
 def test_gt09_stops_lido_uma_vez(tmp_path):

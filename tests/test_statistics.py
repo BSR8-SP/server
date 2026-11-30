@@ -1,4 +1,4 @@
-"""Testes de app/services/statistics.py (casos ST-01 a ST-41).
+"""Testes de app/services/statistics.py (casos ST-01 a ST-56).
 
 Os casos vêm do plano de testes (casos-statistics-section-locator.md).
 Cada teste tem o ID do caso no nome e, na docstring, o ID, o módulo, a
@@ -20,12 +20,15 @@ from fastapi import HTTPException
 from app import config
 from app.models.bus_line import BusLine
 from app.models.rating import LateRating, OnTheRunRating, Rating
-from app.schemas.statistics import BusLineStatisticsSpecification
+from app.schemas.statistics import (
+    BusLineStatisticsMapSpecification,
+    BusLineStatisticsSpecification,
+)
 from app.services import statistics as st
 
 
-LINE = "875A-10.0"
-OTHER_LINE = "8000-10.1"
+LINE = "875A-10.1"
+OTHER_LINE = "8000-10.2"
 
 SATURDAY = date(2026, 11, 28)
 SUNDAY = date(2026, 11, 29)
@@ -258,16 +261,16 @@ def test_st16_notas_validas_de_um_atributo():
 
 
 def test_st17_sem_late_so_lotacao(monkeypatch):
-    """ST-17 | statistics | CB + CP | U. Nenhuma late, mínimo 0: R1-F; limite len = mínimo."""
+    """ST-17 | statistics | CB + CP | U. Nenhuma late e 1 on-the-run, mínimo 0: R0-V, R1-F; limite len = mínimo."""
     monkeypatch.setattr(config, "MIN_RATINGS_PER_STATISTIC", 0)
 
     averages = st.calculate_rating_averages([], [scores(4, -1, -1, -1)])
 
     assert averages == {
         "average_crowdedness": 4,
-        "average_infrastructure": 0,
-        "average_perceived_safety": 0,
-        "average_traffic_quality": 0,
+        "average_infrastructure": None,
+        "average_perceived_safety": None,
+        "average_traffic_quality": None,
     }
 
 
@@ -286,14 +289,15 @@ def test_st18_uma_late_preenche_todas_as_medias(monkeypatch):
 
 
 def test_st19_minimo_de_avaliacoes_diferente_de_zero(monkeypatch):
-    """ST-19 | statistics | CP | U. Mínimo = 2: com 2 lates as categorias ficam 0; com 3 são preenchidas."""
+    """ST-19 | statistics | CP | U. Mínimo = 2: com 2 lates as médias ficam None (lotação também); com 3 são preenchidas."""
     monkeypatch.setattr(config, "MIN_RATINGS_PER_STATISTIC", 2)
 
     two = st.calculate_rating_averages([scores(3, 4, 4, 4)] * 2, [])
     three = st.calculate_rating_averages([scores(3, 4, 4, 4)] * 3, [])
 
-    assert (two["average_infrastructure"], two["average_perceived_safety"],
-            two["average_traffic_quality"]) == (0, 0, 0)
+    assert (two["average_crowdedness"], two["average_infrastructure"],
+            two["average_perceived_safety"], two["average_traffic_quality"]) == (None, None, None, None)
+    assert three["average_crowdedness"] == 3
     assert (three["average_infrastructure"], three["average_perceived_safety"],
             three["average_traffic_quality"]) == (4, 4, 4)
 
@@ -449,6 +453,7 @@ def test_st32_resposta_arredonda_tempo():
         return st.build_statistics_response(
             spec=spec,
             averages=averages,
+            hourly_averages=[],
             average_score=2.5,
             std_score=0.5,
             average_travel_time=travel_time,
@@ -547,6 +552,20 @@ def st36_data(db_session):
     )
 
 
+def hour_element(hour, count=0, crowdedness=None, infrastructure=None,
+                 perceived_safety=None, traffic_quality=None):
+    """Elemento esperado de hourly_averages."""
+    return {
+        "start_time": f"{hour:02d}:00",
+        "end_time": f"{(hour + 1) % 24:02d}:00",
+        "rating_count": count,
+        "average_crowdedness": crowdedness,
+        "average_infrastructure": infrastructure,
+        "average_perceived_safety": perceived_safety,
+        "average_traffic_quality": traffic_quality,
+    }
+
+
 ST36_SPEC = {
     "bus_line_id": LINE,
     "section_start": 1,
@@ -563,6 +582,11 @@ ST36_EXPECTED = {
     "average_perceived_safety": 3.0,
     "average_traffic_quality": 4.0,
     "std_score": 0.85,
+    "hourly_averages": [
+        # As 3 avaliações da linha são 08:00-09:00: contam nas horas 8 e 9.
+        hour_element(hour, 3, 3.67, 3.0, 3.0, 4.0) if hour in (8, 9) else hour_element(hour)
+        for hour in range(24)
+    ],
     "average_travel_time_minutes": 15.0,
     "main_safety_problems": [
         {"problem": "iluminacao", "percentage": 100.0},
@@ -673,7 +697,7 @@ def test_st39_pares_de_query_entre_filtros(db_session, lines, combination):
 # --- 3.2 e 3.3 Fluxo de dados (U) -------------------------------------------
 
 def test_st40_pares_de_individual_scores():
-    """ST-40 | statistics | CB (fluxo) | U. Pares d235→c259, d235→c257, d257→c257, d251→c259; score None na late."""
+    """ST-40 | statistics | CB (fluxo) | U. Pares d307→c331, d307→c329, d329→c329, d323→c331; score None na late."""
     assert st.calculate_individual_scores([], []) == []
     assert st.calculate_individual_scores(
         [], [SimpleNamespace(crowdedness=3), SimpleNamespace(crowdedness=4)]
@@ -727,143 +751,245 @@ def test_st43_mapa_pula_linha_nao_encontrada(client, db_session, lines, monkeypa
     response = client.get("/statistics/map")
 
     assert response.status_code == 200
-<<<<<<< HEAD
-    assert response.json()["average_score"] == 0
-
-
-def test_bus_line_statistics_includes_full_day_hourly_averages(
-    client, db_session, bus_line
-):
-    add_ratings(db_session, bus_line)
-    db_session.add_all([
-        LateRating(
-            bus_line_id=bus_line.id,
-            section_start=1,
-            section_end=3,
-            report_date=date(2026, 11, 23),  # Monday
-            start_time=time(10, 15),
-            end_time=time(10, 45),
-            crowdedness=5,
-            perceived_safety=4,
-            infrastructure=3,
-            traffic_quality=2,
-            travel_time_minutes=20,
-        ),
-        LateRating(
-            bus_line_id=bus_line.id,
-            section_start=4,
-            section_end=5,
-            report_date=date(2026, 11, 23),  # Monday, outside section
-            start_time=time(11, 15),
-            end_time=time(11, 45),
-            crowdedness=1,
-            perceived_safety=1,
-            infrastructure=1,
-            traffic_quality=1,
-            travel_time_minutes=10,
-        ),
-        LateRating(
-            bus_line_id=bus_line.id,
-            section_start=1,
-            section_end=3,
-            report_date=date(2026, 11, 24),  # Tuesday, outside weekdays
-            start_time=time(12, 15),
-            end_time=time(12, 45),
-            crowdedness=1,
-            perceived_safety=1,
-            infrastructure=1,
-            traffic_quality=1,
-            travel_time_minutes=10,
-        ),
-    ])
-    db_session.commit()
-
-    response = client.post(
-        "/statistics/bus-line",
-        json=spec(
-            bus_line,
-            section_start=1,
-            section_end=3,
-            start_time="07:00:00",
-            end_time="09:00:00",
-            week_days=[0],
-        ),
-    )
-
-    assert response.status_code == 200
-    data = response.json()
-    hourly = data["hourly_averages"]
-    assert len(hourly) == 24
-    assert hourly[8] == {
-        "start_time": "08:00",
-        "end_time": "09:00",
-        "crowdedness": 4,
-        "infrastructure": 3,
-        "perceived_safety": 2,
-        "traffic_quality": 5,
-    }
-    assert hourly[9]["crowdedness"] is None
-    assert hourly[10] == {
-        "start_time": "10:00",
-        "end_time": "11:00",
-        "crowdedness": 5,
-        "infrastructure": 3,
-        "perceived_safety": 4,
-        "traffic_quality": 2,
-    }
-    assert hourly[11]["crowdedness"] is None
-    assert hourly[12]["crowdedness"] is None
-    assert data["average_crowdedness"] == 4
-
-
-def test_sectioned_map_statistics_expands_ratings_to_consecutive_sections(
-    client, db_session, bus_line
-):
-    add_ratings(db_session, bus_line)
-    db_session.add(
-        LateRating(
-            bus_line_id=bus_line.id,
-            section_start=0,
-            section_end=1,
-            report_date=date(2026, 11, 23),
-            start_time=time(9, 0),
-            end_time=time(9, 30),
-            crowdedness=1,
-            perceived_safety=1,
-            infrastructure=1,
-            traffic_quality=1,
-            travel_time_minutes=10,
-        )
-    )
-    db_session.commit()
-
-    response = client.post(
-        "/statistics/bus-line-map",
-        json=spec(
-            bus_line,
-            section_start=0,
-            section_end=1,
-            start_time="07:00:00",
-            end_time="09:00:00",
-        ),
-    )
-
-    assert response.status_code == 200
-    assert response.json() == [
-        {
-            "section_start": 1,
-            "section_end": 2,
-            "infrastructure": 3,
-            "safety": 2,
-        },
-        {
-            "section_start": 2,
-            "section_end": 3,
-            "infrastructure": 3,
-            "safety": 2,
-        },
-    ]
-=======
     data = response.json()
     assert [point["id"] for point in data] == [ids["good"], ids["good"]]
->>>>>>> ef14c1b502248846f2272410755d86a243b92746
+
+
+# --- 1.2 Média opcional e médias por hora (U) --------------------------------
+
+def test_st44_media_opcional():
+    """ST-44 | statistics | CB + CP | U. calculate_optional_average: [] -> None; [0] -> 0,0; arredonda 2 casas."""
+    assert st.calculate_optional_average([]) is None
+    assert st.calculate_optional_average([0]) == 0.0
+    assert st.calculate_optional_average([1, 2, 2]) == 1.67
+
+
+def test_st45_medias_por_hora_sem_avaliacoes():
+    """ST-45 | statistics | CB + CP | U. Lista vazia: 24 horas sem notas; a última termina em 00:00."""
+    hourly = st.calculate_hourly_averages([])
+
+    assert hourly == [hour_element(hour) for hour in range(24)]
+    assert (hourly[0]["start_time"], hourly[0]["end_time"]) == ("00:00", "01:00")
+    assert (hourly[23]["start_time"], hourly[23]["end_time"]) == ("23:00", "00:00")
+
+
+def test_st46_medias_por_hora_avaliacao_dentro_de_uma_hora():
+    """ST-46 | statistics | CB | U. Late 10:15-10:45 e on-the-run 14:30-14:30 (início = fim): H2-V na 1ª volta, H5-V/F."""
+    ratings = [
+        late(start_time=time(10, 15), end_time=time(10, 45), crowdedness=5,
+             infrastructure=3, perceived_safety=4, traffic_quality=2),
+        on_the_run(start_time=time(14, 30), end_time=time(14, 30), crowdedness=4),
+    ]
+
+    hourly = st.calculate_hourly_averages(ratings)
+
+    assert hourly[10] == hour_element(10, 1, 5.0, 3.0, 4.0, 2.0)
+    # A on-the-run só tem lotação.
+    assert hourly[14] == hour_element(14, 1, 4.0)
+    assert sum(element["rating_count"] for element in hourly) == 2
+
+
+def test_st47_medias_por_hora_fim_na_hora_cheia():
+    """ST-47 | statistics | CB + CP | U. 08:00-09:00 cobre as horas 8 e 9 (H2-F e H2-V); 08:00-10:00 cobre 8, 9 e 10; 23:00-23:59:59 fica na 23."""
+    ratings = [
+        late(start_time=time(8, 0), end_time=time(9, 0), crowdedness=1),
+        late(start_time=time(8, 0), end_time=time(10, 0), crowdedness=3),
+        late(start_time=time(23, 0), end_time=time(23, 59, 59), crowdedness=5),
+    ]
+
+    hourly = st.calculate_hourly_averages(ratings)
+
+    assert hourly[8] == hour_element(8, 2, 2.0, 3.0, 3.0, 3.0)
+    assert hourly[9] == hour_element(9, 2, 2.0, 3.0, 3.0, 3.0)
+    assert hourly[10] == hour_element(10, 1, 3.0, 3.0, 3.0, 3.0)
+    assert hourly[11] == hour_element(11)
+    assert hourly[23] == hour_element(23, 1, 5.0, 3.0, 3.0, 3.0)
+
+
+def test_st48_medias_por_hora_ignora_notas_invalidas():
+    """ST-48 | statistics | CB | U. -1 não entra na média da hora; lotação junta late e on-the-run."""
+    ratings = [
+        late(start_time=time(7, 10), end_time=time(7, 20), crowdedness=-1,
+             infrastructure=1, perceived_safety=2, traffic_quality=-1),
+        late(start_time=time(7, 10), end_time=time(7, 20), crowdedness=3,
+             infrastructure=2, perceived_safety=2, traffic_quality=4),
+        on_the_run(start_time=time(7, 30), end_time=time(7, 30), crowdedness=4),
+        on_the_run(start_time=time(7, 40), end_time=time(7, 40), crowdedness=-1),
+    ]
+
+    hourly = st.calculate_hourly_averages(ratings)
+
+    assert hourly[7] == hour_element(7, 4, 3.5, 1.5, 2.0, 4.0)
+
+
+def test_st49_servico_medias_por_hora_ignoram_horario(db_session, lines):
+    """ST-49 | statistics | CB | I. hourly_averages usa o dia inteiro, mas respeita trecho e dias da semana."""
+    save(
+        db_session,
+        inside=late(section_start=1, section_end=2, start_time=time(8, 0),
+                    end_time=time(8, 30), crowdedness=4),
+        later=late(section_start=1, section_end=2, start_time=time(10, 15),
+                   end_time=time(10, 45), crowdedness=2),
+        sunday=late(section_start=1, section_end=2, report_date=SUNDAY,
+                    start_time=time(10, 15), end_time=time(10, 45), crowdedness=1),
+        other_section=late(section_start=4, section_end=5, start_time=time(10, 15),
+                           end_time=time(10, 45), crowdedness=1),
+    )
+    spec = BusLineStatisticsSpecification(
+        bus_line_id=LINE,
+        section_start=1,
+        section_end=2,
+        start_time=time(7, 0),
+        end_time=time(9, 0),
+        week_days=[0],
+    )
+
+    data = st.get_bus_line_statistics(spec, db_session)
+
+    assert data["average_crowdedness"] == 4.0
+    assert data["hourly_averages"][8]["average_crowdedness"] == 4.0
+    assert data["hourly_averages"][10]["rating_count"] == 1
+    assert data["hourly_averages"][10]["average_crowdedness"] == 2.0
+
+
+# --- 1.2 Mapa por trechos da linha (I) ---------------------------------------
+
+MAP_SPEC = {
+    "bus_line_id": LINE,
+    "start_time": "07:00:00",
+    "end_time": "09:00:00",
+}
+
+
+def section_element(section_start, crowdedness=None, perceived_safety=None,
+                    infrastructure=None, traffic_quality=None):
+    return {
+        "section_start": section_start,
+        "section_end": section_start + 1,
+        "average_crowdedness": crowdedness,
+        "average_perceived_safety": perceived_safety,
+        "average_infrastructure": infrastructure,
+        "average_traffic_quality": traffic_quality,
+    }
+
+
+def sectioned_map(db_session, **fields):
+    spec = BusLineStatisticsMapSpecification(**{**MAP_SPEC, **fields})
+    return spec, st.get_sectioned_map_statistics(spec, db_session)
+
+
+def test_st50_mapa_por_trechos_sem_avaliacoes(db_session, lines):
+    """ST-50 | statistics | CB | I. Nenhuma avaliação da linha: {spec, values: []} (M3-V)."""
+    save(db_session, other=late(bus_line_id=OTHER_LINE))
+
+    spec, data = sectioned_map(db_session)
+
+    assert data == {"spec": spec, "values": []}
+
+
+def test_st51_mapa_por_trechos_quebra_em_trechos_consecutivos(db_session, lines):
+    """ST-51 | statistics | CB | I. Avaliação 1-3 vira trechos 1-2 e 2-3; buraco sem nota; on-the-run não entra nas médias."""
+    save(
+        db_session,
+        a=late(section_start=1, section_end=3, crowdedness=4, infrastructure=2,
+               perceived_safety=-1, traffic_quality=3),
+        b=late(section_start=2, section_end=3, crowdedness=2, infrastructure=4,
+               perceived_safety=5, traffic_quality=-1),
+        r=on_the_run(section_start=2, section_end=3, crowdedness=5),
+        c=late(section_start=5, section_end=6, crowdedness=1, infrastructure=1,
+               perceived_safety=1, traffic_quality=1),
+    )
+
+    _, data = sectioned_map(db_session)
+
+    assert data["values"] == [
+        section_element(1, 4.0, None, 2.0, 3.0),
+        section_element(2, 3.0, 5.0, 3.0, 3.0),
+        section_element(3),
+        section_element(4),
+        section_element(5, 1.0, 1.0, 1.0, 1.0),
+    ]
+
+
+def test_st52_mapa_por_trechos_filtros(db_session, lines):
+    """ST-52 | statistics | CP | I. Horário 07:00-09:00 nos limites, outra linha e dia da semana."""
+    save(
+        db_session,
+        at_limits=late(section_start=0, section_end=1, start_time=time(7, 0),
+                       end_time=time(9, 0), crowdedness=5),
+        early=late(section_start=0, section_end=1, start_time=time(6, 59),
+                   end_time=time(8, 0), crowdedness=1),
+        late_end=late(section_start=0, section_end=1, start_time=time(8, 0),
+                      end_time=time(9, 1), crowdedness=1),
+        sunday=late(section_start=0, section_end=1, report_date=SUNDAY, crowdedness=1),
+        other=late(bus_line_id=OTHER_LINE, section_start=0, section_end=1, crowdedness=1),
+    )
+
+    _, data = sectioned_map(db_session, week_days=[0])
+
+    assert [item["average_crowdedness"] for item in data["values"]] == [5.0]
+
+
+def test_st53_rota_mapa_por_trechos(client, db_session, lines):
+    """ST-53 | statistics | CP | I. POST /statistics/bus-line-map: 200; sem start_time 422; GET 405."""
+    save(db_session, a=late(section_start=0, section_end=1, crowdedness=4))
+
+    response = client.post("/statistics/bus-line-map", json=MAP_SPEC)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "spec": {**MAP_SPEC, "start_time": "07:00:00", "week_days": None},
+        "values": [section_element(0, 4.0, 3.0, 3.0, 3.0)],
+    }
+    body = {key: value for key, value in MAP_SPEC.items() if key != "start_time"}
+    assert client.post("/statistics/bus-line-map", json=body).status_code == 422
+    assert client.get("/statistics/bus-line-map").status_code == 405
+
+
+# --- 1.2 Médias sem avaliações suficientes (U e I) ---------------------------
+
+def test_st54_medias_sem_avaliacoes(monkeypatch):
+    """ST-54 | statistics | CB + CP | U. Nenhuma avaliação, mínimo 0: R0-F e R1-F, todas as médias None."""
+    monkeypatch.setattr(config, "MIN_RATINGS_PER_STATISTIC", 0)
+
+    assert st.calculate_rating_averages([], []) == {
+        "average_crowdedness": None,
+        "average_infrastructure": None,
+        "average_perceived_safety": None,
+        "average_traffic_quality": None,
+    }
+
+
+def test_st55_nota_geral_ignora_none(monkeypatch):
+    """ST-55 | statistics | CB | U. calculate_overall_average: só None dá None (O3-V); None no meio é pulado (O2-V/F)."""
+    monkeypatch.setattr(config, "MIN_RATINGS_PER_STATISTIC", 0)
+    empty = {
+        "average_crowdedness": None,
+        "average_infrastructure": None,
+        "average_perceived_safety": None,
+        "average_traffic_quality": None,
+        "late_rating_count": 0,
+    }
+    mixed = {
+        "average_crowdedness": None,
+        "average_infrastructure": 3,
+        "average_perceived_safety": None,
+        "average_traffic_quality": 4,
+        "late_rating_count": 1,
+    }
+
+    assert st.calculate_overall_average(empty) is None
+    assert st.calculate_overall_average(mixed) == pytest.approx(3.5)
+
+
+def test_st56_rota_bus_line_sem_avaliacoes(client, db_session, lines):
+    """ST-56 | statistics | CP | I. POST /statistics/bus-line sem avaliações: 200 com médias e nota geral null."""
+    response = client.post("/statistics/bus-line", json=ST36_SPEC)
+
+    assert response.status_code == 200
+    data = response.json()
+    assert (data["average_score"], data["average_crowdedness"],
+            data["average_infrastructure"]) == (None, None, None)
+    assert data["std_score"] == 0
+    assert data["average_travel_time_minutes"] is None
+    assert data["hourly_averages"] == [hour_element(hour) for hour in range(24)]

@@ -17,8 +17,8 @@ from app.models.tag import DEFAULT_TAGS, Tag
 from app.services import comment as cs
 
 
-LINE = "875A-10.0"
-OTHER = "8000-10.1"
+LINE = "875A-10.1"
+OTHER = "8000-10.2"
 DEVICE = "11111111-1111-1111-1111-111111111111"
 OTHER_DEVICE = "22222222-2222-2222-2222-222222222222"
 
@@ -107,14 +107,14 @@ def test_cm07_limites_do_trecho(start, end, ok):
 
 def test_cm08_comentario_minimo(db_session, tags):
     """CM-08 | comment | CB | I. Só corpo e linha: padrões e linha criada sob demanda."""
-    item = cs.add_comment(db_session, "Ônibus lotado", "875A-10.1")
+    item = cs.add_comment(db_session, "Ônibus lotado", "875A-10.2")
 
     assert item.id is not None
-    assert (item.body, item.bus_line_id) == ("Ônibus lotado", "875A-10.1")
+    assert (item.body, item.bus_line_id) == ("Ônibus lotado", "875A-10.2")
     assert (item.interactions_positive, item.interactions_negative) == (0, 0)
     assert (item.section_start, item.section_end, item.observed_date, item.observed_time) == (None,) * 4
     assert item.tags == [] and item.created_at is not None
-    assert db_session.get(BusLine, "875A-10.1") is not None
+    assert db_session.get(BusLine, "875A-10.2") is not None
 
 
 def test_cm09_comentario_completo(db_session, tags):

@@ -16,7 +16,7 @@ from app.services.gtfs import get_gtfs
 from app.services.sptrans import get_sptrans_client
 
 
-LINE = "875A-10.0"
+LINE = "875A-10.1"
 LAT = -23.55
 STOPS = [(LAT, lon) for lon in (-46.66, -46.65, -46.64, -46.63)]
 
@@ -169,7 +169,7 @@ def test_rt06_on_the_run_ignora_trecho_e_hora_do_cliente(client):
 
 def test_rt07_on_the_run_linha_desconhecida(client, db_session):
     """RT-07 | rating | CB | I. Linha que a SPTrans não tem: 404 e nada gravado."""
-    response = client.post("/ratings/on-the-run", json=run_payload(bus_line_id="9999-10.0"))
+    response = client.post("/ratings/on-the-run", json=run_payload(bus_line_id="9999-10.1"))
 
     assert response.status_code == 404
     assert db_session.query(Rating).count() == 0
@@ -177,10 +177,10 @@ def test_rt07_on_the_run_linha_desconhecida(client, db_session):
 
 @pytest.mark.parametrize("route, payload", [
     ("/ratings/on-the-run", run_payload(bus_line_id="875A-10")),
-    ("/ratings/late", late_payload(bus_line_id="875A-10.2")),
+    ("/ratings/late", late_payload(bus_line_id="875A-10.3")),
 ])
 def test_rt08_id_de_linha_mal_formado(client, route, payload):
-    """RT-08 | rating | CP | I. bus_line_id sem sufixo ou com .2: 422."""
+    """RT-08 | rating | CP | I. bus_line_id sem sufixo ou com .3: 422."""
     assert client.post(route, json=payload).status_code == 422
 
 
