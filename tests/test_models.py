@@ -16,7 +16,7 @@ from app.models.rating import LateRating, OnTheRunRating
 from app.models.reaction import CommentReaction
 
 
-LINE = "875A-10.0"
+LINE = "875A-10.1"
 
 
 def problems(rating):
@@ -75,8 +75,10 @@ VALID = {"comment_id": 1}
 
 
 @pytest.mark.parametrize("make, ok", [
-    (lambda: BusLine(id="875A-10.1", bus_line_code="875A-10"), True),
-    (lambda: BusLine(id="875A-10.2", bus_line_code="875A-10", direction=2), False),
+    (lambda: BusLine(id="875A-10.2", bus_line_code="875A-10"), True),
+    (lambda: BusLine(id="875A-10.3", bus_line_code="875A-10", direction=2), False),
+    (lambda: BusLine(id="875A-10.0", bus_line_code="875A-10", direction=0), False),
+    (lambda: BusLine(id="875A-10.3", bus_line_code="875A-10", direction=3), False),
     (lambda: late(crowdedness=-1), True),
     (lambda: late(crowdedness=1), True),
     (lambda: late(crowdedness=5), True),
@@ -100,7 +102,7 @@ VALID = {"comment_id": 1}
     (lambda: Comment(body="x", bus_line_id=LINE, section_start=0, section_end=1), True),
     (lambda: Comment(body="x", bus_line_id=LINE, section_start=2, section_end=2), False),
     (lambda: Comment(body=None, bus_line_id=LINE), False),
-    (lambda: Comment(body="x", bus_line_id="9999-10.0"), False),
+    (lambda: Comment(body="x", bus_line_id="9999-10.1"), False),
     (lambda: LineStop(bus_line_id=LINE, stop_index=-1, stop_code="1", latitude=0, longitude=0), False),
     (lambda: LineStop(bus_line_id=LINE, stop_index=0, stop_code="1", latitude=0, longitude=0), True),
 ])

@@ -75,7 +75,7 @@ def status_of(coroutine):
     return error.value.status_code
 
 
-def route(code="875A-10", direction=0, sptrans=None, gtfs=None):
+def route(code="875A-10", direction=1, sptrans=None, gtfs=None):
     return run(maps.fetch_route(code, direction, sptrans or FakeSPTrans(), gtfs or FakeGTFS()))
 
 
@@ -134,9 +134,9 @@ def test_mp06_busca_em_branco():
 def test_mp07_busca_por_codigo():
     """MP-07 | maps | CB | U. "875a": os 2 sentidos de 875A-10, ordenados; 875P e 1875 saem (B4 V/F)."""
     assert bus_lines("875a") == [
-        {"bus_line_code": "875A-10", "direction": 0, "origin": "AEROPORTO",
+        {"bus_line_code": "875A-10", "direction": 1, "origin": "AEROPORTO",
          "destination": "PERDIZES", "circular": False},
-        {"bus_line_code": "875A-10", "direction": 1, "origin": "PERDIZES",
+        {"bus_line_code": "875A-10", "direction": 2, "origin": "PERDIZES",
          "destination": "AEROPORTO", "circular": False},
     ]
 
@@ -144,7 +144,7 @@ def test_mp07_busca_por_codigo():
 def test_mp08_busca_parcial():
     """MP-08 | maps | CP | U. "875": substring em qualquer parte do código (875A, 875P, 1875)."""
     codes = [(line["bus_line_code"], line["direction"]) for line in bus_lines("875")]
-    assert codes == [("1875-10", 0), ("875A-10", 0), ("875A-10", 1), ("875P-10", 0)]
+    assert codes == [("1875-10", 1), ("875A-10", 1), ("875A-10", 2), ("875P-10", 1)]
 
 
 def test_mp09_busca_por_terminal():
@@ -173,7 +173,7 @@ def test_mp12_geojson_com_paradas():
     result = route()
 
     assert result["type"] == "FeatureCollection"
-    assert (result["bus_line_code"], result["direction"], result["stops_source"]) == ("875A-10", 0, "sptrans")
+    assert (result["bus_line_code"], result["direction"], result["stops_source"]) == ("875A-10", 1, "sptrans")
     line, *points = result["features"]
     assert line["geometry"] == {"type": "LineString",
                                 "coordinates": [[s["px"], s["py"]] for s in STOPS]}
@@ -187,12 +187,12 @@ def test_mp12_geojson_com_paradas():
 
 def test_mp13_codigo_desconhecido():
     """MP-13 | maps | CB | U. Código que a SPTrans não tem: R1 (código) F, R2-V, 404."""
-    assert status_of(maps.fetch_route("875A-11", 0, FakeSPTrans(), FakeGTFS())) == 404
+    assert status_of(maps.fetch_route("875A-11", 1, FakeSPTrans(), FakeGTFS())) == 404
 
 
 def test_mp14_sentido_desconhecido():
     """MP-14 | maps | CB | U. 875P-10 só tem sentido 1; pedir o 2: R1 (sentido) F, 404."""
-    assert status_of(maps.fetch_route("875P-10", 1, FakeSPTrans(), FakeGTFS())) == 404
+    assert status_of(maps.fetch_route("875P-10", 2, FakeSPTrans(), FakeGTFS())) == 404
 
 
 def test_mp15_uma_parada_sem_linha():
@@ -239,15 +239,15 @@ def api():
 
 
 @pytest.mark.parametrize("params, status", [
-    ({"bus_line_code": "875A-10", "direction": -1}, 422),
-    ({"bus_line_code": "875A-10", "direction": 0}, 200),
+    ({"bus_line_code": "875A-10", "direction": 0}, 422),
     ({"bus_line_code": "875A-10", "direction": 1}, 200),
-    ({"bus_line_code": "875A-10", "direction": 2}, 422),
-    ({"bus_line_code": "", "direction": 0}, 422),
-    ({"direction": 0}, 422),
+    ({"bus_line_code": "875A-10", "direction": 2}, 200),
+    ({"bus_line_code": "875A-10", "direction": 3}, 422),
+    ({"bus_line_code": "", "direction": 1}, 422),
+    ({"direction": 1}, 422),
 ])
 def test_mp20_limites_de_fetch_route(api, params, status):
-    """MP-20 | maps | CP | I. GET /maps/fetch_route: direction -1..2 e código vazio ou ausente."""
+    """MP-20 | maps | CP | I. GET /maps/fetch_route: direction 0..3 e código vazio ou ausente."""
     client, _ = api
     assert client.get("/maps/fetch_route", params=params).status_code == status
 
@@ -256,7 +256,7 @@ def test_mp20_fetch_route_sptrans_fora_do_ar(api):
     """MP-20 | maps | CB | I. GET /maps/fetch_route com SPTrans fora do ar: 502."""
     client, sptrans = api
     sptrans.fail_search = True
-    response = client.get("/maps/fetch_route", params={"bus_line_code": "875A-10", "direction": 0})
+    response = client.get("/maps/fetch_route", params={"bus_line_code": "875A-10", "direction": 1})
     assert response.status_code == 502
 
 
@@ -270,28 +270,28 @@ def test_mp21_limites_de_fetch_bus_lines(api, params, status):
 # --- bus_stop_positions ------------------------------------------------------
 
 def test_mp22_posicoes_das_paradas():
-    """MP-22 | maps | CB | U. "875A-10.0": sentido SPTrans 1, (lat, lon) em float (Q1-F, Q3-F)."""
+    """MP-22 | maps | CB | U. "875A-10.1": sentido SPTrans 1, (lat, lon) em float (Q1-F, Q3-F)."""
     sptrans = FakeSPTrans()
-    positions = run(maps.bus_stop_positions("875A-10.0", sptrans, FakeGTFS()))
+    positions = run(maps.bus_stop_positions("875A-10.1", sptrans, FakeGTFS()))
 
     assert positions == [(s["py"], s["px"]) for s in STOPS]
     assert sptrans.stops_for == [1273]
 
 
-@pytest.mark.parametrize("bus_line_id", ["875A-10", "875A-10.2"])
+@pytest.mark.parametrize("bus_line_id", ["875A-10", "875A-10.0", "875A-10.3"])
 def test_mp23_sufixo_invalido(bus_line_id):
-    """MP-23 | maps | CB + CP | U. Sem ponto (Q1, 1ª condição) e sufixo .2 (Q1, 2ª condição): 400."""
+    """MP-23 | maps | CB + CP | U. Sem ponto (Q1, 1ª condição) e sufixos .0 e .3 (Q1, 2ª condição): 400."""
     assert status_of(maps.bus_stop_positions(bus_line_id, FakeSPTrans(), FakeGTFS())) == 400
 
 
-@pytest.mark.parametrize("bus_line_id", ["875A-11.0", "875P-10.1"])
+@pytest.mark.parametrize("bus_line_id", ["875A-11.1", "875P-10.2"])
 def test_mp24_linha_nao_encontrada(bus_line_id):
     """MP-24 | maps | CB | U. Código desconhecido e sentido inexistente: Q2 F, Q3-V, 404."""
     assert status_of(maps.bus_stop_positions(bus_line_id, FakeSPTrans(), FakeGTFS())) == 404
 
 
 def test_mp25_codigo_minusculo():
-    """MP-25 | maps | CP | U. "875a-10.1": acha o sentido SPTrans 2 (cl 34041)."""
+    """MP-25 | maps | CP | U. "875a-10.2": acha o sentido SPTrans 2 (cl 34041)."""
     sptrans = FakeSPTrans()
-    run(maps.bus_stop_positions("875a-10.1", sptrans, FakeGTFS()))
+    run(maps.bus_stop_positions("875a-10.2", sptrans, FakeGTFS()))
     assert sptrans.stops_for == [34041]

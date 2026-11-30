@@ -14,7 +14,7 @@ from app.schemas.rating import LateRatingCreate, OnTheRunRatingCreate
 
 
 def late(**changes):
-    values = dict(bus_line_id="875A-10.0", section_start=1, section_end=2,
+    values = dict(bus_line_id="875A-10.1", section_start=1, section_end=2,
                   start_time="08:00:00", end_time="08:30:00")
     values.update(changes)
     return LateRatingCreate(**values)
@@ -44,10 +44,10 @@ def test_sc01_notas_invalidas_da_late(field, value):
 def test_sc02_lotacao_on_the_run(value, ok):
     """SC-02 | schemas.rating | CP | U. Mesmas partições para crowdedness da on-the-run."""
     if ok:
-        assert OnTheRunRatingCreate(bus_line_id="875A-10.0", crowdedness=value).crowdedness == value
+        assert OnTheRunRatingCreate(bus_line_id="875A-10.1", crowdedness=value).crowdedness == value
     else:
         with pytest.raises(ValidationError):
-            OnTheRunRatingCreate(bus_line_id="875A-10.0", crowdedness=value)
+            OnTheRunRatingCreate(bus_line_id="875A-10.1", crowdedness=value)
 
 
 @pytest.mark.parametrize("value, ok", [

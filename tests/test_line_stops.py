@@ -16,7 +16,7 @@ from app.services import line_stops as ls
 from app.services.sptrans import SPTransError
 
 
-LINE = "875A-10.0"
+LINE = "875A-10.1"
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=GMT_MINUS_3)
 
 LINES = [{"cl": 1273, "lc": False, "lt": "875A", "sl": 1, "tl": 10,
@@ -136,9 +136,9 @@ def test_ls08_sem_cache_e_sptrans_fora(db_session):
 
 
 def test_ls09_linha_nao_encontrada(db_session):
-    """LS-09 | line_stops | CB | I. Sentido que a SPTrans não tem (875A-10.1 → sl 2): D2-V, 404."""
+    """LS-09 | line_stops | CB | I. Sentido que a SPTrans não tem (875A-10.2 → sl 2): D2-V, 404."""
     with pytest.raises(HTTPException) as error:
-        get(db_session, FakeSPTrans(), "875A-10.1")
+        get(db_session, FakeSPTrans(), "875A-10.2")
     assert error.value.status_code == 404
 
 
