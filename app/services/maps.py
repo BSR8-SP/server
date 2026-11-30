@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import HTTPException
 
 from app.services.gtfs import GTFS, get_gtfs
 from app.services.sptrans import SPTransClient, SPTransError

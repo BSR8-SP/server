@@ -155,9 +155,6 @@ class Rating(Base):
     }
 
 
-PROBLEM_CATEGORIES = ("safety", "infrastructure")
-
-
 class RatingProblem(Base):
     """One problem marked in a late rating.
 

@@ -15,8 +15,8 @@ from app.schemas.rating import (
 
 from app.services.bus_line import get_or_create_bus_line, parse_bus_line_id
 from app.services.section_locator import locate_bus_section
-from app.services.gtfs import GTFS, get_gtfs
-from app.services.sptrans import SPTransClient, get_sptrans_client
+from app.services.gtfs import GTFS
+from app.services.sptrans import SPTransClient
 
 
 async def add_on_the_run_rating(

@@ -1,8 +1,6 @@
-from dataclasses import dataclass
-from datetime import date, time
-from typing import Annotated, Any
+from datetime import time
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 class BusLineStatisticsSpecification(BaseModel):
     bus_line_id: str
