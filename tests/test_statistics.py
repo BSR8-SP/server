@@ -583,8 +583,9 @@ ST36_EXPECTED = {
     "average_traffic_quality": 4.0,
     "std_score": 0.85,
     "hourly_averages": [
-        # As 3 avaliações da linha são 08:00-09:00: contam nas horas 8 e 9.
-        hour_element(hour, 3, 3.67, 3.0, 3.0, 4.0) if hour in (8, 9) else hour_element(hour)
+        # As 3 avaliações da linha são 08:00-09:00: intervalo [início, fim),
+        # então contam só na hora 8.
+        hour_element(hour, 3, 3.67, 3.0, 3.0, 4.0) if hour == 8 else hour_element(hour)
         for hour in range(24)
     ],
     "average_travel_time_minutes": 15.0,
@@ -790,18 +791,20 @@ def test_st46_medias_por_hora_avaliacao_dentro_de_uma_hora():
 
 
 def test_st47_medias_por_hora_fim_na_hora_cheia():
-    """ST-47 | statistics | CB + CP | U. 08:00-09:00 cobre as horas 8 e 9 (H2-F e H2-V); 08:00-10:00 cobre 8, 9 e 10; 23:00-23:59:59 fica na 23."""
+    """ST-47 | statistics | CB + CP | U. Intervalo [início, fim): 08:00-09:00 fica só na 8 (H2-V); 08:00-10:00 cobre 8 e 9; 08:30-09:01 cobre 8 e 9 (H2-F pelo minuto); 23:00-23:59:59 fica na 23."""
     ratings = [
         late(start_time=time(8, 0), end_time=time(9, 0), crowdedness=1),
         late(start_time=time(8, 0), end_time=time(10, 0), crowdedness=3),
+        late(start_time=time(8, 30), end_time=time(9, 1), crowdedness=2),
         late(start_time=time(23, 0), end_time=time(23, 59, 59), crowdedness=5),
     ]
 
     hourly = st.calculate_hourly_averages(ratings)
 
-    assert hourly[8] == hour_element(8, 2, 2.0, 3.0, 3.0, 3.0)
-    assert hourly[9] == hour_element(9, 2, 2.0, 3.0, 3.0, 3.0)
-    assert hourly[10] == hour_element(10, 1, 3.0, 3.0, 3.0, 3.0)
+    assert hourly[8] == hour_element(8, 3, 2.0, 3.0, 3.0, 3.0)
+    assert hourly[9] == hour_element(9, 2, 2.5, 3.0, 3.0, 3.0)
+    # 08:00-10:00 termina às 10:00 em ponto: não conta na hora 10.
+    assert hourly[10] == hour_element(10)
     assert hourly[11] == hour_element(11)
     assert hourly[23] == hour_element(23, 1, 5.0, 3.0, 3.0, 3.0)
 
@@ -888,7 +891,7 @@ def test_st50_mapa_por_trechos_sem_avaliacoes(db_session, lines):
 
 
 def test_st51_mapa_por_trechos_quebra_em_trechos_consecutivos(db_session, lines):
-    """ST-51 | statistics | CB | I. Avaliação 1-3 vira trechos 1-2 e 2-3; buraco sem nota; on-the-run não entra nas médias."""
+    """ST-51 | statistics | CB | I. Avaliação 1-3 vira trechos 1-2 e 2-3; buraco sem nota; on-the-run entra só na lotação."""
     save(
         db_session,
         a=late(section_start=1, section_end=3, crowdedness=4, infrastructure=2,
@@ -904,7 +907,8 @@ def test_st51_mapa_por_trechos_quebra_em_trechos_consecutivos(db_session, lines)
 
     assert data["values"] == [
         section_element(1, 4.0, None, 2.0, 3.0),
-        section_element(2, 3.0, 5.0, 3.0, 3.0),
+        # Lotação (4 + 2 + 5) / 3: a on-the-run entra; nas outras notas, não.
+        section_element(2, 3.67, 5.0, 3.0, 3.0),
         section_element(3),
         section_element(4),
         section_element(5, 1.0, 1.0, 1.0, 1.0),
