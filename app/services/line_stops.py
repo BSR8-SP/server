@@ -14,7 +14,6 @@ from app.services.maps import (
     line_code,
     origin_and_destination,
     search_lines,
-    sptrans_direction,
 )
 from app.services.sptrans import SPTransClient
 
@@ -60,7 +59,7 @@ async def download_stops(
         (
             line for line in lines
             if line_code(line).upper() == code.upper()
-            and line["sl"] == sptrans_direction(direction)
+            and line["sl"] == direction
         ),
         None,
     )

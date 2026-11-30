@@ -86,11 +86,10 @@ def kinds(result):
 # --- Funções auxiliares ------------------------------------------------------
 
 def test_mp01_codigo_e_terminais():
-    """MP-01 | maps | CB | U. line_code; origin_and_destination com sl 1 (O1-F) e 2 (O1-V); sptrans_direction 0 → 1, 1 → 2."""
+    """MP-01 | maps | CB | U. line_code; origin_and_destination com sl 1 (O1-F) e 2 (O1-V);"""
     assert maps.line_code(LINES[0]) == "875A-10"
     assert maps.origin_and_destination(LINES[0]) == ("AEROPORTO", "PERDIZES")
     assert maps.origin_and_destination(LINES[1]) == ("PERDIZES", "AEROPORTO")
-    assert (maps.sptrans_direction(0), maps.sptrans_direction(1)) == (1, 2)
 
 
 def test_mp02_busca_falha():

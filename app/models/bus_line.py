@@ -27,7 +27,7 @@ def now_gmt_minus_3() -> datetime:
 class BusLine(Base):
     """One bus line in one direction.
 
-    id is "<bus_line_code>.<direction>", e.g. "875A-10.0" and "875A-10.1"
+    id is "<bus_line_code>.<direction>", e.g. "875A-10.1" and "875A-10.2"
     for the two directions of line 875A-10 (direction = GTFS direction_id).
     """
 
@@ -40,7 +40,7 @@ class BusLine(Base):
             name="uq_bus_lines_code_direction",
         ),
         CheckConstraint(
-            "direction IN (0, 1)",
+            "direction IN (1, 2)",
             name="ck_bus_lines_direction",
         ),
         CheckConstraint(

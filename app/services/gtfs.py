@@ -113,7 +113,7 @@ class GTFS:
         with open(self.folder / "trips.txt", newline="", encoding="utf-8-sig") as file:
             for trip in csv.DictReader(file):
                 # GTFS direction_id is 0 or 1, the same as the API direction.
-                key = (trip["route_id"].upper(), int(trip["direction_id"]))
+                key = (trip["route_id"].upper(), int(trip["direction_id"]) + 1)
                 self.shape_ids.setdefault(key, trip["shape_id"])
                 self.trip_ids.setdefault(key, trip["trip_id"])
 

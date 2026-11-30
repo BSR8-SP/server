@@ -185,15 +185,18 @@ def calculate_rating_averages(
     all_ratings = late_ratings + on_the_run_ratings
 
     averages = {
-        "average_crowdedness": calculate_average(
-            get_valid_scores(all_ratings, "crowdedness")
-        ),
-        "average_infrastructure": 0,
-        "average_perceived_safety": 0,
-        "average_traffic_quality": 0,
+        "average_crowdedness": None,
+        "average_infrastructure": None,
+        "average_perceived_safety": None,
+        "average_traffic_quality": None,
     }
 
     minimum_ratings = config.min_ratings_per_statistic()
+
+    if len(all_ratings) > minimum_ratings:
+        averages["average_crowdedness"] = calculate_average(
+            get_valid_scores(all_ratings, "crowdedness")
+        )
 
     if len(late_ratings) > minimum_ratings:
 
@@ -221,10 +224,14 @@ def calculate_hourly_averages(ratings: list[Rating]) -> list[dict]:
         start_hour = rating.start_time.hour
         end_hour = rating.end_time.hour
 
-        # Include every hour covered by the rating.
         current_hour = start_hour
-        while current_hour != end_hour:
+
+        while True:
             ratings_by_hour[current_hour].append(rating)
+
+            if current_hour == end_hour:
+                break
+
             current_hour = (current_hour + 1) % 24
 
     hourly_averages = []
@@ -261,7 +268,7 @@ def calculate_hourly_averages(ratings: list[Rating]) -> list[dict]:
     return hourly_averages
 
 
-def calculate_overall_average(averages: dict) -> float:
+def calculate_overall_average(averages: dict) -> float | None:
     """Calculate the overall score from category averages."""
 
     categories = [
@@ -270,7 +277,6 @@ def calculate_overall_average(averages: dict) -> float:
 
     minimum_ratings = config.min_ratings_per_statistic()
 
-    # The caller must provide the late-rating count.
     if averages["late_rating_count"] > minimum_ratings:
         categories.extend([
             averages["average_infrastructure"],
@@ -278,7 +284,14 @@ def calculate_overall_average(averages: dict) -> float:
             averages["average_traffic_quality"],
         ])
 
-    return sum(categories) / len(categories)
+    valid_categories = [
+        score for score in categories if score is not None
+    ]
+
+    if not valid_categories:
+        return None
+
+    return sum(valid_categories) / len(valid_categories)
 
 
 # ============================================================
@@ -456,12 +469,16 @@ def calculate_average_travel_time(
 # 8. RESPONSE CONSTRUCTION
 # ============================================================
 
+def safe_round(value: float | None) -> float | None:
+    return round(value, 2) if value is not None else None
+
+
 def build_statistics_response(
     spec: BusLineStatisticsSpecification,
     averages: dict,
     hourly_averages: list[dict],
-    average_score: float,
-    std_score: float,
+    average_score: float | None,
+    std_score: float | None,
     average_travel_time: float | None,
     problem_statistics: dict,
     additional_info: list,
@@ -470,25 +487,23 @@ def build_statistics_response(
 
     return {
         "bus_line_id": spec.bus_line_id,
-        "average_score": round(average_score, 2),
-        "average_crowdedness": round(
-            averages["average_crowdedness"], 2
+        "average_score": safe_round(average_score),
+        "average_crowdedness": safe_round(
+            averages["average_crowdedness"]
         ),
-        "average_infrastructure": round(
-            averages["average_infrastructure"], 2
+        "average_infrastructure": safe_round(
+            averages["average_infrastructure"]
         ),
-        "average_perceived_safety": round(
-            averages["average_perceived_safety"], 2
+        "average_perceived_safety": safe_round(
+            averages["average_perceived_safety"]
         ),
-        "average_traffic_quality": round(
-            averages["average_traffic_quality"], 2
+        "average_traffic_quality": safe_round(
+            averages["average_traffic_quality"]
         ),
         "hourly_averages": hourly_averages,
-        "std_score": round(std_score, 2),
-        "average_travel_time_minutes": (
-            round(average_travel_time, 2)
-            if average_travel_time is not None
-            else None
+        "std_score": safe_round(std_score),
+        "average_travel_time_minutes": safe_round(
+            average_travel_time
         ),
         **problem_statistics,
         "additional_info": additional_info,
@@ -613,7 +628,10 @@ def get_sectioned_map_statistics(
             ratings_by_section[section_start].append(rating)
 
     if not ratings_by_section:
-        return []
+        return {
+        "spec": spec,
+        "values": list()
+    }
 
     first_section = min(ratings_by_section)
     last_section = max(ratings_by_section)

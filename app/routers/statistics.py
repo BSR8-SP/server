@@ -12,13 +12,13 @@ router = APIRouter(
     tags=["statistics"],
 )
 
-@router.get("/bus-line")
+@router.post("/bus-line")
 def get_statistics(spec: BusLineStatisticsSpecification, 
                    db: Session = Depends(get_db)):
     
     return statistics_service.get_bus_line_statistics(spec, db)
 
-@router.get("/bus-line-map")
+@router.post("/bus-line-map")
 def get_sectioned_map(spec: BusLineStatisticsMapSpecification, 
                    db: Session = Depends(get_db)):
     

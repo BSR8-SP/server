@@ -7,14 +7,14 @@ from app.models.bus_line import BusLine
 def parse_bus_line_id(bus_line_id: str) -> tuple[str, int]:
     """Split "875A-10.1" into ("875A-10", 1).
 
-    Raises 422 when the id does not end with ".0" or ".1".
+    Raises 422 when the id does not end with ".1" or ".2".
     """
     code, separator, direction = bus_line_id.strip().rpartition(".")
 
-    if not separator or not code or direction not in ("0", "1"):
+    if not separator or not code or direction not in ("1", "2"):
         raise HTTPException(
             status_code=422,
-            detail="bus_line_id must look like '875A-10.0' or '875A-10.1'",
+            detail="bus_line_id must look like '875A-10.1' or '875A-10.2'",
         )
 
     return code, int(direction)

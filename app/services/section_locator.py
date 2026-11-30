@@ -48,7 +48,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 
 from app.services.gtfs import GTFS
-from app.services.maps import fetch_line_stops, sptrans_direction
+from app.services.maps import fetch_line_stops
 from app.services.sptrans import SPTransClient, SPTransError
 
 
@@ -252,7 +252,7 @@ async def locate_bus_section(
         (
             line for line in lines
             if f"{line['lt']}-{line['tl']}".upper() == code
-            and line["sl"] == sptrans_direction(direction)
+            and line["sl"] == direction
         ),
         None,
     )
