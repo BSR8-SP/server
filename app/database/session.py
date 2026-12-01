@@ -1,8 +1,13 @@
+import os
+
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, Session
 from collections.abc import Generator
 
-DATABASE_URL = "sqlite:///db"
+# SQLite file of the app. The default is the file "db" in the folder where
+# uvicorn runs. DATABASE_URL points to another file, for example a
+# persistent disk: sqlite:////var/data/db (four slashes = absolute path).
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///db")
 
 engine = create_engine(
     DATABASE_URL,

@@ -1,6 +1,18 @@
 # server
 Backend do projeto BSR8-SP
 
+## Variáveis de ambiente
+
+| Variável | Para quê | Padrão |
+| --- | --- | --- |
+| `SPTRANS_TOKEN` | Token da API Olho Vivo (veja abaixo) | nenhum, as rotas do mapa devolvem 502 |
+| `CORS_ORIGINS` | URLs do front que podem chamar a API, separadas por vírgula (ex.: `https://bus-rate.vercel.app`) | `http://localhost:5173,http://127.0.0.1:5173` |
+| `DATABASE_URL` | Arquivo SQLite (ex.: `sqlite:////var/data/db`, caminho absoluto com quatro barras) | `sqlite:///db`, arquivo `db` na pasta onde o uvicorn roda |
+| `GTFS_URL`, `GTFS_DIR` | GTFS da SPTrans (veja abaixo) | sem download, pasta `data/gtfs` |
+
+Em produção (Render, por exemplo): `pip install -r requirements.txt` e
+`uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+
 ## API da SPTrans (Olho Vivo)
 
 As rotas do mapa usam a API Olho Vivo da SPTrans. Peça um token gratuito em
