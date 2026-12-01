@@ -1,0 +1,7 @@
+# Dependencies for deploy (Render runs pip install -r requirements.txt).
+# Same packages as [project].dependencies in pyproject.toml, with the
+# versions the tests passed with, so a new release does not break the deploy.
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+sqlalchemy==2.1.9
+httpx==0.29.0
