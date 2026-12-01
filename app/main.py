@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
-from app.routers import template, comment, rating, maps, statistics
+from app.routers import comment, rating, maps, statistics
 
 from app.services.gtfs import gtfs
 from app.services.sptrans import sptrans_client
@@ -32,7 +32,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(template.router)
 app.include_router(comment.router)
 app.include_router(rating.router)
 app.include_router(maps.router)

@@ -5,7 +5,6 @@ from app.schemas.statistics import BusLineStatisticsSpecification, BusLineStatis
 from app.services import statistics as statistics_service
 from app.services.sptrans import SPTransClient, get_sptrans_client
 from app.services.gtfs import GTFS, get_gtfs
-from datetime import date, time
 
 router = APIRouter(
     prefix="/statistics",
