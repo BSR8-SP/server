@@ -224,15 +224,15 @@ def calculate_hourly_averages(ratings: list[Rating]) -> list[dict]:
         start_hour = rating.start_time.hour
         end_hour = rating.end_time.hour
 
-        current_hour = start_hour
+        # The interval is [start_time, end_time): a rating that ends exactly
+        # on the hour (08:00-09:00) does not count in that hour (9), but one
+        # that ends a minute later (08:30-09:01) does. A rating with
+        # start_time == end_time (on-the-run) counts in its own hour.
+        if end_hour > start_hour and rating.end_time == time(end_hour, 0):
+            end_hour -= 1
 
-        while True:
-            ratings_by_hour[current_hour].append(rating)
-
-            if current_hour == end_hour:
-                break
-
-            current_hour = (current_hour + 1) % 24
+        for hour in range(start_hour, end_hour + 1):
+            ratings_by_hour[hour].append(rating)
 
     hourly_averages = []
 
@@ -609,7 +609,7 @@ def get_sectioned_map_statistics(
     spec: BusLineStatisticsMapSpecification,
     db: Session,
 ):
-    """Aggregate late-rating scores for each consecutive stop section."""
+    """Aggregate scores per stop section (crowdedness includes on-the-run)."""
 
     ratings = get_ratings_in_date_range(
         db=db,
@@ -647,7 +647,7 @@ def get_sectioned_map_statistics(
             "section_start": section_start,
             "section_end": section_start + 1,
             "average_crowdedness": calculate_optional_average(
-                get_valid_scores(late_ratings, "crowdedness")
+                get_valid_scores(section_ratings, "crowdedness")
             ),
             "average_perceived_safety": calculate_optional_average(
                 get_valid_scores(late_ratings, "perceived_safety")
